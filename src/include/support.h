@@ -86,8 +86,10 @@
 #include <FL/fl_ask.H>
 
 
-#define LISTSIZE 200
+#define LISTSIZE 500
 #define ATAGSIZE 128 //21
+
+float interpolate(float raw, const std::vector< std::vector< float > > & table);
 
 enum { SWR_IMAGE, ALC_IMAGE, IDD_IMAGE };
 extern int meter_image;
@@ -120,13 +122,15 @@ extern void yaesu891UpdateA(XCVR_STATE * newVfo);
 extern void yaesu891UpdateB(XCVR_STATE * newVfo);
 extern void redrawAGC();
 
+extern void serviceXCVR(VFOQUEUE nuvals);
+
 extern void serviceA(XCVR_STATE nuvals);
 extern void serviceB(XCVR_STATE nuvals);
 
 extern void cbExit();
 
 extern void setVolumeControl(void *);
-extern void setModeControl(void *);
+extern void set_Mode_BW_control(void *);
 extern void set_bandwidth_control();
 extern void updateBandwidthControl(void *d = NULL);
 extern void updateUI(void *);
@@ -153,6 +157,8 @@ extern void setDSP();
 extern void selectDSP();
 extern void selectFILT();
 extern void selectCENTER();
+extern void setFilterInner();
+extern void setFilterOuter();
 
 extern void addFreq();
 extern void delFreq();
@@ -294,16 +300,18 @@ extern void open_ptt_tab();
 extern void open_gpio_tab();
 extern void open_other_tab();
 extern void open_server_tab();
+extern void open_client_tab();
 extern void open_tmate2_tab();
 
 extern void cb_close_TT550_setup();
 extern void cbUseRepeatButtons(bool on);
 
-extern void nr_label(const char *, int on = 0);
-extern void nb_label(const char *, int on = 0);
+extern void noise_reduction_label(const char *, int on = 0);
+extern void noise_blanker_label(const char *, int on = 0);
 extern void auto_notch_label(const char *, int on = 0);
-extern void enable_yaesu_bandselect(int btn_num, bool enable = true);
 extern void break_in_label(const char *);
+
+extern void enable_yaesu_bandselect(int btn_num, bool enable = true);
 
 extern void synchronize_now();
 
@@ -316,6 +324,7 @@ extern void cbCancelXcvrDialog();
 extern void initCommPortTable ();
 extern void configXcvr();
 extern void setColors();
+extern void setUIscheme();
 extern void setDisplayColors();
 extern void openMemoryDialog();
 extern void cbCloseMemory();
@@ -327,12 +336,9 @@ extern void cbPrefFont();
 extern void cbPrefBackground();
 extern void cbPrefForeground();
 
-extern void cbSMeterColor();
-extern void cbPwrMeterColor();
-extern void cbSWRMeterColor();
-extern void cbPeakMeterColor();
 extern void cbBacklightColor();
-extern void cbVoltMeterColor();
+
+extern void cbPeakMeterColor();
 
 extern void cb_sys_defaults();
 extern void cb_sys_foreground();
@@ -390,7 +396,7 @@ extern void updateRFgain(void *d = 0);
 extern void zeroXmtMeters(void *d = 0);
 extern void set_power_controlImage(double);
 
-extern void cb_send_command(std::string cmd, Fl_Output *resp = 0);
+extern void cb_send_command(std::string cmd, Fl_Output *resp, bool expect = 0);
 extern const std::string lt_trim(const std::string& pString, const std::string& pWhitespace = " \"\t");
 extern void editAlphaTag();
 
@@ -403,7 +409,7 @@ extern double pwrval;
 extern double swrval;
 extern double alcval;
 
-extern std::queue<VFOQUEUE> srvc_reqs;
+//extern std::queue<VFOQUEUE> srvc_reqs;
 
 extern void trace(int n, ...); // all args of type const char *
 extern void trace1(int n, ...); // all args of type const char *

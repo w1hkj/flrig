@@ -70,9 +70,6 @@ public:
 	void set_attenuator(int val);
 	int  get_attenuator();
 
-//	const char * PRE_label();
-	const char * ATT_label();
-
 	void set_rf_gain(int val);
 	int  get_rf_gain();
 	void set_if_shift(int val);
@@ -103,7 +100,7 @@ public:
 
 	void set_PTT_control(int val);
 
-//	void tune_rig();
+//	void tune_rig(int);
 //	void set_preamp(int val);
 //	int  get_preamp();
 //	void set_notch(bool on, int val);

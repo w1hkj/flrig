@@ -45,7 +45,9 @@
 #include <termios.h>
 #include <glob.h>
 #  ifndef __APPLE__
-#    include <error.h>
+#    ifndef __FreeBSD__
+#      include <error.h>
+#    endif
 #  endif
 #endif
 
@@ -176,12 +178,10 @@ int tmate2_set_lcd (unsigned char *bufout)
 	int i;
 	unsigned char buf[65];
 	buf[64]= '\0';
+	memset( buf, 0xFF, 65 );
 	buf[0] = 0x0; // report number
-	for (i = 1; i <= 45; i++) {
-		buf[i] = bufout[i-1];
-	}
-	for (i = 46; i <= 64; i++) {
-		buf[i] = 0xFF;
+	for (i = 0; i < LCD_STRING_SIZE; i++) {
+		buf[i + 1] = bufout[i];
 	}
 
 	buf[64]= '\0';
@@ -219,7 +219,7 @@ void tmate2_write_main_display (unsigned char *lcdstring, int Value)
 	for (i = 3; i < 19; i++) { //Ensures that the used bytes are in a clear state
 		lcdstring[i]=0x00;
 	}
-	for (i = 19; i >= 3; i--) {
+	for (i = 19; i >= 3; i -= 2) {
 		number = Value % 10 ;
 		Value = Value / 10 ;
 		switch (number) {
@@ -268,7 +268,6 @@ void tmate2_write_main_display (unsigned char *lcdstring, int Value)
 				lcdstring[i+1] |= SEG9H;
 				break;
 			}
-		i--;
 		}
 }
 
@@ -829,7 +828,7 @@ void tmate2_write_smeter_display (unsigned char *lcdstring, int SmeterValue)
 	if (SmeterValue < 0) return;
 	int number;
 	int i;
-	for (i = 23; i <= 28; i++) {
+	for (i = 23; i <= 28; i += 2) {
 		number = SmeterValue % 10 ;
 		SmeterValue = SmeterValue / 10 ;
 		switch (number) {
@@ -878,7 +877,6 @@ void tmate2_write_smeter_display (unsigned char *lcdstring, int SmeterValue)
 				lcdstring[i+1] |= SEGSWR9H;
 				break;
 			}
-		i++;
 	}
 }
 

@@ -50,6 +50,8 @@ struct status {
 	int		ddX;
 	int		ddY;
 
+	std::string ui_name;
+
 	std::string	xcvr_serial_port;
 	int		serial_baudrate;
 	int		stopbits;
@@ -58,8 +60,6 @@ struct status {
 	int		serial_write_delay;
 	int		serial_post_write_delay;
 	int		serial_timeout;
-
-	bool	serial_echo;
 
 	int		serial_catptt;
 	int		serial_rtsptt;
@@ -88,6 +88,7 @@ struct status {
 
 	std::string	cmedia_device;
 	std::string	cmedia_gpio_line;
+
 	int		cmedia_ptt;
 
 	std::string	tmate2_device;
@@ -142,6 +143,8 @@ struct status {
 
 	bool	spkr_on;
 	int		volume;
+	int		volume_A;
+	int		volume_B;
 	double	power_level;
 	double	power_limit;
 	bool	enable_power_limit;
@@ -150,11 +153,19 @@ struct status {
 	int		notch_val;
 	bool	shift;
 	int		shift_val;
+	bool	shift_A;
+	int		shift_val_A;
+	bool	shift_B;
+	int		shift_val_B;
 	bool	pbt_lock;
 	int		pbt_inner;
 	int		pbt_outer;
 	int		rfgain;
+	int		rfgain_A;
+	int		rfgain_B;
 	int		squelch;
+	int		squelch_A;
+	int		squelch_B;
 
 	int		schema;
 	int		embed_tabs;
@@ -178,6 +189,7 @@ struct status {
 	int		break_in;
 	double	cw_qsk;
 	double	cw_delay;
+
 	bool	vox_onoff;
 	int		vox_gain;
 	int		vox_anti;
@@ -203,6 +215,7 @@ struct status {
 	int		pwr_avg;
 	int		pwr_peak;
 	int		pwr_scale;
+	int		idd_scale;
 
 	bool	sync_clock;
 	bool	sync_gmt;
@@ -282,7 +295,6 @@ struct status {
 	bool	tt550_at11_hiZ;
 
 // =========================
-//and others
 	double	vfo_adj;
 	int		bfo_freq;
 	int		rit_freq;
@@ -290,87 +302,115 @@ struct status {
 	int		bpf_center;
 	bool	use_bpf_center;
 
+// =========================
 // IC706MKIIG filters
 	bool	use706filters;
 	std::string	ssb_cw_wide;		//FL-103
 	std::string	ssb_cw_normal;		//FL-272
 	std::string	ssb_cw_narrow;		//FL-232
+// optional filter std::strings
+// "EMPTY", "NARR", "NORM", "WIDE", "MED",
+// "FL-101", "FL-232", "FL-100", "FL-223", "FL-103"
 
 // =========================
 // User command buttons
    std::string	label1;
    std::string	command1;
+   int			expect1;
    std::string	shftcmd1;
    std::string	label2;
    std::string	command2;
+   int			expect2;
    std::string	shftcmd2;
    std::string	label3;
    std::string	command3;
+   int			expect3;
    std::string	shftcmd3;
    std::string	label4;
    std::string	command4;
+   int			expect4;
    std::string	shftcmd4;
    std::string	label5;
    std::string	command5;
+   int			expect5;
    std::string	shftcmd5;
    std::string	label6;
    std::string	command6;
+   int			expect6;
    std::string	shftcmd6;
    std::string	label7;
    std::string	command7;
+   int			expect7;
    std::string	shftcmd7;
    std::string	label8;
    std::string	command8;
+   int			expect8;
    std::string	shftcmd8;
 
    std::string	label9;
    std::string	command9;
+   int			expect9;
    std::string	shftcmd9;
    std::string	label10;
    std::string	command10;
+   int			expect10;
    std::string	shftcmd10;
    std::string	label11;
    std::string	command11;
+   int			expect11;
    std::string	shftcmd11;
    std::string	label12;
    std::string	command12;
+   int			expect12;
    std::string	shftcmd12;
    std::string	label13;
    std::string	command13;
+   int			expect13;
    std::string	shftcmd13;
    std::string	label14;
    std::string	command14;
+   int			expect14;
    std::string	shftcmd14;
    std::string	label15;
    std::string	command15;
+   int			expect15;
    std::string	shftcmd15;
    std::string	label16;
    std::string	command16;
+   int			expect16;
    std::string	shftcmd16;
 
    std::string	label17;
    std::string	command17;
+   int			expect17;
    std::string	shftcmd17;
    std::string	label18;
    std::string	command18;
+   int			expect18;
    std::string	shftcmd18;
    std::string	label19;
    std::string	command19;
+   int			expect19;
    std::string	shftcmd19;
    std::string	label20;
    std::string	command20;
+   int			expect20;
    std::string	shftcmd20;
    std::string	label21;
    std::string	command21;
+   int			expect21;
    std::string	shftcmd21;
    std::string	label22;
    std::string	command22;
+   int			expect22;
    std::string	shftcmd22;
    std::string	label23;
    std::string	command23;
+   int			expect23;
    std::string	shftcmd23;
    std::string	label24;
    std::string	command24;
+   int			expect24;
    std::string	shftcmd24;
 
    std::string	label_on_start1;
@@ -397,72 +437,11 @@ struct status {
    std::string	label_on_exit4;
    std::string	cmd_on_exit4;
 
-// =========================
-	int		bg_red;
-	int		bg_green;
-	int		bg_blue;
+	std::string xmlrig_addr;
+	std::string xmlrig_port;
+	bool	xmlrpc_rig;
 
-	int		fg_red;
-	int		fg_green;
-	int		fg_blue;
-
-	int		swrRed;
-	int		swrGreen;
-	int		swrBlue;
-
-	int		pwrRed;
-	int		pwrGreen;
-	int		pwrBlue;
-
-	int		smeterRed;
-	int		smeterGreen;
-	int		smeterBlue;
-
-	int		peakRed;
-	int		peakGreen;
-	int		peakBlue;
-
-	int		voltRed;
-	int		voltGreen;
-	int		voltBlue;
-	int		display_voltmeter;
-
-	int		fg_sys_red;
-	int		fg_sys_green;
-	int		fg_sys_blue;
-
-	int		bg_sys_red;
-	int		bg_sys_green;
-	int		bg_sys_blue;
-
-	int		bg2_sys_red;
-	int		bg2_sys_green;
-	int		bg2_sys_blue;
-
-	int		slider_red;
-	int		slider_green;
-	int		slider_blue;
-
-	int		slider_btn_red;
-	int		slider_btn_green;
-	int		slider_btn_blue;
-
-	int		lighted_btn_red;
-	int		lighted_btn_green;
-	int		lighted_btn_blue;
-
-	int		tab_red;
-	int		tab_green;
-	int		tab_blue;
-
-	Fl_Font	fontnbr;
-
-	bool	tooltips;
-
-	std::string	ui_scheme;
-
-//	std::string	server_port;
-//	std::string	server_addr;
+	bool	reject_xmlrpc_mode;
 
 	std::string	tcpip_port;
 	std::string	tcpip_addr;
@@ -513,6 +492,7 @@ struct status {
 // memory management
 	Fl_Font	memfontnbr;
 	int		memfontsize;
+	std::string mem_sortby;
 
 // gpio parameters
 	int		gpio_ptt;
@@ -573,12 +553,113 @@ struct status {
 	int  fsk_log_dupcheck;
 	int  fsk_log_nbr;
 
+	int		display_voltmeter;
+
+//----------------------------------------------------------------------
+// UI scheme items
+//----------------------------------------------------------------------
+	bool	ui_changed;
+
+	int		bg_red;
+	int		bg_green;
+	int		bg_blue;
+
+	int		fg_red;
+	int		fg_green;
+	int		fg_blue;
+
+	int		swrRed;
+	int		swrGreen;
+	int		swrBlue;
+
+	int		pwrRed;
+	int		pwrGreen;
+	int		pwrBlue;
+
+	int		smeterRed;
+	int		smeterGreen;
+	int		smeterBlue;
+
+	int		voltsRed;
+	int		voltsGreen;
+	int		voltsBlue;
+
+	int		iddRed;
+	int		iddGreen;
+	int		iddBlue;
+
+	int		alcRed;
+	int		alcGreen;
+	int		alcBlue;
+
+	int		smeter_peak_red;
+	int		smeter_peak_green;
+	int		smeter_peak_blue;
+
+	int		swr_peak_red;
+	int		swr_peak_green;
+	int		swr_peak_blue;
+
+	int		pwr_peak_red;
+	int		pwr_peak_green;
+	int		pwr_peak_blue;
+
+	int		alc_peak_red;
+	int		alc_peak_green;
+	int		alc_peak_blue;
+
+	int		idd_peak_red;
+	int		idd_peak_green;
+	int		idd_peak_blue;
+
+	int		volts_peak_red;
+	int		volts_peak_green;
+	int		volts_peak_blue;
+
+	int		fg_sys_red;
+	int		fg_sys_green;
+	int		fg_sys_blue;
+
+	int		bg_sys_red;
+	int		bg_sys_green;
+	int		bg_sys_blue;
+
+	int		bg2_sys_red;
+	int		bg2_sys_green;
+	int		bg2_sys_blue;
+
+	int		slider_red;
+	int		slider_green;
+	int		slider_blue;
+
+	int		slider_btn_red;
+	int		slider_btn_green;
+	int		slider_btn_blue;
+
+	int		lighted_btn_red;
+	int		lighted_btn_green;
+	int		lighted_btn_blue;
+
+	int		tab_red;
+	int		tab_green;
+	int		tab_blue;
+
+	Fl_Font	fontnbr;
+
+	bool	tooltips;
+
+	std::string	ui_scheme;
+//----------------------------------------------------------------------
+
+	void saveScheme(std::string);
+	void loadScheme(std::string);
 	void saveLastState();
 	void loadLastState();
 	bool loadXcvrState(std::string);
 	void UI_laststate();
 
 	std::string info();
+
 };
 
 extern status progStatus;

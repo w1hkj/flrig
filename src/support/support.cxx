@@ -85,7 +85,7 @@ XCVR_STATE xcvr_vfoA, xcvr_vfoB;
 
 enum {VOL, MIC, PWR, SQL, IFSH, NOTCH, RFGAIN, NR, NB };
 
-std::queue<VFOQUEUE> srvc_reqs;
+//std::queue<VFOQUEUE> srvc_reqs;
 
 // Add alpha-tag to XCVR_STATE;
 struct ATAG_XCVR_STATE {
@@ -159,9 +159,7 @@ std::string printXCVR_STATE(XCVR_STATE data)
 
 		str << data.freq;
 		str << ", " << selrig->modes_.at(data.imode);
-		if (selrig->has_int_bandwidth_control) {
-			str << ", " << data.iBW;
-		} else if (selrig->has_dsp_controls) {
+		if (selrig->has_dsp_controls) {
 			std::vector<std::string>& dsplo = selrig->lotable(data.imode);
 			std::vector<std::string>& dsphi = selrig->hitable(data.imode);
 			if (data.iBW > 256) {
@@ -215,11 +213,7 @@ Data Source: %s\n\
 				selrig->modes_.at(data.imode).c_str());
 		prstr.assign(str);
 		str[0] = 0;
-		if (selrig->has_int_bandwidth_control) {
-			snprintf(str, sizeof(str), "\
-  bandwidth ...... %d\n",
-				data.iBW);
-		} else if (selrig->has_FILTER) {
+		if (selrig->has_FILTER) {
 			snprintf(str, sizeof(str), "\
   filter ......... %s\n\
   bwt index ...... %2d, [%s] [%s]\n",
@@ -336,34 +330,26 @@ void read_vfo()
 	if (selrig->inuse == onA) { // vfo-A
 		trace(2, "vfoA active", "get vfo A");
 		freq = selrig->get_vfoA();
-		if (freq != vfoA.freq) {
-			vfoA.freq = freq;
-			Fl::awake(setFreqDispA);
-			vfo = &vfoA;
-		}
+		vfoA.freq = freq;
+		Fl::awake(setFreqDispA);
+		vfo = &vfoA;
 		if ( selrig->twovfos() ) {
 			trace(2, "vfoA active", "get vfo B");
 			freq = selrig->get_vfoB();
-			if (freq != vfoB.freq) {
-				vfoB.freq = freq;
-				Fl::awake(setFreqDispB);
-			}
+			vfoB.freq = freq;
+			Fl::awake(setFreqDispB);
 		}
 	} else { // vfo-B
 		trace(2, "vfoB active", "get vfo B");
 		freq = selrig->get_vfoB();
-		if (freq != vfoB.freq) {
-			vfoB.freq = freq;
-			Fl::awake(setFreqDispB);
-			vfo = &vfoB;
-		}
+		vfoB.freq = freq;
+		Fl::awake(setFreqDispB);
+		vfo = &vfoB;
 		if ( selrig->twovfos() ) {
 			trace(2, "vfoB active", "get vfo A");
 			freq = selrig->get_vfoA();
-			if (freq != vfoA.freq) {
-				vfoA.freq = freq;
-				Fl::awake(setFreqDispA);
-			}
+			vfoA.freq = freq;
+			Fl::awake(setFreqDispA);
 		}
 	}
 	Fl::awake(updateTCI);
@@ -374,9 +360,12 @@ void update_ifshift(void *d);
 
 void TRACED(updateUI, void *)
 
-	setModeControl(NULL);
+	set_Mode_BW_control(NULL);
 
 	updateBandwidthControl(NULL);
+
+	setFreqDispA();
+	setFreqDispB();
 
 	highlight_vfo(NULL);
 
@@ -394,10 +383,22 @@ void TRACED(updateUI, void *)
 
 }
 
-void TRACED(setModeControl, void *)
+void TRACED(set_Mode_BW_control, void *)
 
 	opMODE->index(vfo->imode);
 	opMODE->redraw();
+
+	selrig->bandwidths_ = selrig->bwtable(vfo->imode);
+	opBW->clear();
+	for (size_t i = 0; i < selrig->bandwidths_.size(); i++)
+		opBW->add(selrig->bandwidths_.at(i).c_str());
+
+	if (xcvr_name == rig_KX3.name_ || xcvr_name == rig_K4.name_)
+		return;
+
+	opBW->index(vfo->iBW);
+	opBW->redraw();
+	opBW->show();
 
 // enables/disables the IF shift control, depending on the mode.
 // the IF Shift function, is ONLY valid in CW modes, with the 870S.
@@ -423,7 +424,7 @@ void setFILTER(void *)
 		else
 			btnFILT->label(selrig->FILT(vfoA.filter));
 		btnFILT->redraw_label();
-trace(3, "Filter", (selrig->inuse == onB ? "B" : "A"), btnFILT->label());
+		trace(3, "Filter", (selrig->inuse == onB ? "B" : "A"), btnFILT->label());
 	}
 }
 
@@ -436,19 +437,17 @@ void read_mode()
 	}
 
 	int nu_mode;
-	int nu_BW;
-
 	if (selrig->inuse == onA) {
 		rig_trace(2, "read_mode", "vfoA active");
 		nu_mode = selrig->get_modeA();
+char resp[50];
+snprintf(resp, sizeof(resp), "read: %d", nu_mode);
+rig_trace(1, resp);
 		if (nu_mode != opMODE->index()) {
 			vfoA.imode = vfo->imode = nu_mode;
 			selrig->adjust_bandwidth(vfo->imode);
-			Fl::awake(setModeControl);
-		}
-		nu_BW = selrig->get_bwA();
-		if (vfoA.iBW != nu_BW) {
-			vfoA.iBW = vfo->iBW = nu_BW;
+			Fl::awake(set_Mode_BW_control);
+			vfoA.iBW = vfo->iBW = selrig->get_bwA();
 			Fl::awake(updateBandwidthControl);
 		}
 
@@ -468,11 +467,8 @@ void read_mode()
 		if (nu_mode != opMODE->index()) {
 			vfoB.imode = vfo->imode = nu_mode;
 			selrig->adjust_bandwidth(vfo->imode);
-			Fl::awake(setModeControl);
-		}
-		nu_BW = selrig->get_bwB();
-		if (vfoB.iBW != nu_BW) {
-			vfoB.iBW = vfo->iBW = nu_BW;
+			Fl::awake(set_Mode_BW_control);
+			vfoB.iBW = vfo->iBW = selrig->get_bwB();
 			Fl::awake(updateBandwidthControl);
 		}
 		Fl::awake(updateTCI);
@@ -483,19 +479,13 @@ void read_mode()
 			vfoA.filter = selrig->get_FILT(vfoA.imode);
 		}
 
-		vfoB.filter = selrig->get_FILT(vfoA.imode);
+		vfoB.filter = selrig->get_FILT(vfoB.imode);
 		Fl::awake(setFILTER);
 	}
 }
 
 void TRACED(setBWControl, void *)
-	if (selrig->has_int_bandwidth_control) {
-		opBW->hide();
-		opBW_A->show();
-		opBW_B->show();
-		return;
-	}
-	else if (selrig->has_dsp_controls) {
+	if (selrig->has_dsp_controls) {
 		if (vfo->iBW > 256) {
 			opBW->hide();
 			opDSP_hi->index((vfo->iBW >> 8) & 0x7F);
@@ -516,7 +506,8 @@ void TRACED(setBWControl, void *)
 			opDSP_lo->hide();
 			opDSP_hi->hide();
 			btnDSP->hide();
-			opBW->index(vfo->iBW);
+//			if (vfo->iBW != opBW->index())
+				opBW->index(vfo->iBW);
 			opBW->show();
 			opBW->redraw();
 		}
@@ -525,43 +516,39 @@ void TRACED(setBWControl, void *)
 		opDSP_lo->hide();
 		opDSP_hi->hide();
 		btnDSP->hide();
-		if (!(	selrig->name_ == rig_tci_sundx.name_ ||
-				selrig->name_ == rig_tci_sunpro.name_ ||
-				selrig->name_ == rig_FLEX1500.name_) ) {
+		opBW_A->hide();
+		opBW_B->hide();
+
+		if (xcvr_name == rig_KX3.name_ || xcvr_name == rig_K4.name_)
+			return;
+//		if (vfo->iBW != opBW->index())
 			opBW->index(vfo->iBW);
-			opBW->show();
-			opBW->redraw();
-		}
+		opBW->show();
+		opBW->redraw();
 	}
 }
 
 void set_Kx_bandwidths(void *)
 {
-	opBW->hide();
-	opBW_A->value(vfoA.bw_val);
-	opBW_B->value(vfoB.bw_val);
+	opBW_A->index(vfoA.iBW);
+	opBW_B->index(vfoB.iBW);
 	opBW_A->redraw();
 	opBW_B->redraw();
 }
 
 void TRACED(read_bandwidth)
-	if (xcvr_name == rig_K2.name_ ||
-		xcvr_name == rig_K3.name_ ||
-		xcvr_name == rig_KX3.name_ ||
-		xcvr_name == rig_K4.name_) {
-		int nu_BW;
-		nu_BW = selrig->get_bwA();
-		if (nu_BW != vfoA.iBW) {
-			vfoA.iBW = vfo->iBW = nu_BW;
-			Fl::awake(setBWControl);
-		}
-		nu_BW = selrig->get_bwB();
-		if (nu_BW != vfoB.iBW) {
-			vfoB.iBW = nu_BW;
-		}
-		vfoA.bw_val = selrig->get_bwA();
-		vfoB.bw_val = selrig->get_bwB();
+	if (xcvr_name == rig_K2.name_ || xcvr_name == rig_K3.name_ ) {
+		vfoA.iBW = vfo->iBW = selrig->get_bwA();//nu_BW;
+		Fl::awake(setBWControl);
+		vfoB.iBW = selrig->get_bwB();//nu_BW;
+		return;
+	}
+	if (xcvr_name == rig_KX3.name_ || xcvr_name == rig_K4.name_) {
+		vfoA.iBW = selrig->get_bwA();
+		vfoB.iBW = selrig->get_bwB();
+
 		Fl::awake(set_Kx_bandwidths);
+
 		return;
 	}
 
@@ -571,14 +558,13 @@ void TRACED(read_bandwidth)
 	if (selrig->inuse == onA) {
 		s << "get_bwA(): ";
 		vfoA.iBW = vfo->iBW = selrig->get_bwA();
-		Fl::awake(setBWControl);
 	} else {
 		s << "get_bwB(): ";
 		vfoB.iBW = vfo->iBW = selrig->get_bwB();
-		Fl::awake(setBWControl);
 	}
 	s << vfo->iBW;
 	trace(1, s.str().c_str());
+	Fl::awake(setBWControl);
 	Fl::awake(updateTCI);
 	Fl::awake(updateFLEX1500);
 }
@@ -712,7 +698,9 @@ void read_auto_notch()
 // NOISE blanker
 void update_noise(void *d)
 {
+	btnNOISE->label(selrig->nb_label());
 	btnNOISE->value(progStatus.noise);
+	btnNOISE->redraw_label();
 	btnNOISE->redraw();
 	sldr_nb_level->value(progStatus.nb_level);
 	sldr_nb_level->redraw();
@@ -729,8 +717,8 @@ void read_noise()
 		trace(1,"read_noise()");
 		on = selrig->get_noise();
 		val = selrig->get_nb_level();
-	}
-	if ((on != progStatus.noise) || (val != progStatus.nb_level)) {
+//	}
+//	if ((on != progStatus.noise) || (val != progStatus.nb_level)) {
 		vfo->noise = progStatus.noise = on;
 		vfo->nb_level = progStatus.nb_level = val;
 		Fl::awake(update_noise, (void*)0);
@@ -771,20 +759,20 @@ void update_preamp(void *d)
 	}
 
 	btnPreamp->value(progStatus.preamp > 0 ? 1 : 0);
-	btnPreamp->label(selrig->PRE_label());
+	btnPreamp->label(selrig->pre_label());
 	btnPreamp->redraw_label();
 	btnPreamp->redraw();
 }
 
 void update_attenuator(void *d)
 {
-	if (selrig->name_ == rig_IC7610.name_) {
+	if (selrig->name_ == rig_IC7610.name_ || selrig->name_ == rig_IC7760.name_) {
 		ic7610att->index(progStatus.index_ic7610att);
 		return;
 	}
 
 	btnAttenuator->value(progStatus.attenuator > 0 ? 1 : 0);
-	btnAttenuator->label(selrig->ATT_label());
+	btnAttenuator->label(selrig->att_label());
 	btnAttenuator->redraw_label();
 	btnAttenuator->redraw();
 }
@@ -891,7 +879,11 @@ void read_volume()
 	}
 	if (vol != progStatus.volume) {
 		if (vol <= 1 && !btnVol->value()) return;
-		progStatus.volume = vol;
+		if (xcvr_name == rig_K4.name_) {
+			if (selrig->isOnA()) progStatus.volume_A = vol;
+			else progStatus.volume_B = vol;
+		} else
+			progStatus.volume = vol;
 		if (vol <= 1 && btnVol->value())
 			Fl::awake(update_volume, (void*)&nlzero);
 		else
@@ -1201,7 +1193,17 @@ void set_ptt(void *d)
 		scaleSmeter->hide();
 		sldrSWR->show();
 		sldrSWR->redraw();
-		btnALC_IDD_SWR->image(meter_image == SWR_IMAGE ? image_swr : image_alc);
+        if (selrig->name_ == rig_PowerSDR.name_) {
+		    btnALC_IDD_SWR->image(meter_image == SWR_IMAGE ? image_swr : image_alc40db);
+        }
+        else {
+			if (meter_image == IDD_IMAGE)  ;
+//				btnALC_IDD_SWR->image(image_idd));
+			else if (meter_image == ALC_IMAGE)
+				btnALC_IDD_SWR->image(image_alc);
+			else
+				btnALC_IDD_SWR->image(image_swr);
+        }
 		btnALC_IDD_SWR->redraw();
 		btnALC_IDD_SWR->show();
 	}
@@ -1279,161 +1281,129 @@ void FTdx10_UpdateB(XCVR_STATE * newVfo)
 	selrig->get_bwB();
 }
 
-void serviceQUE()
+void serviceXCVR(VFOQUEUE nuvals)
 {
-	guard_lock que_lock(&mutex_srvc_reqs, "serviceQUE");
-	guard_lock serial(&mutex_serial);
+	guard_lock serial(&mutex_serial, "1");
 
-	std::queue<VFOQUEUE> pending; // creates an empty queue
-
-	VFOQUEUE nuvals;
-
-	while (!srvc_reqs.empty()) {
+	if (nuvals.change == ON || nuvals.change == OFF) { // PTT processing
+		if (selrig->ICOMmainsub && selrig->inuse == onB) {  // disallowed operation
+			Fl::awake(update_UI_PTT);
+			return;
+		}
+		PTT = (nuvals.change == ON);
+		if (nuvals.change == ON) trace(1,"ptt ON");
+		else trace(1,"ptt OFF");
+		rigPTT(PTT);
 		{
-			nuvals = srvc_reqs.front();
-			srvc_reqs.pop();
-		}
-
-		if (nuvals.change == ON || nuvals.change == OFF) { // PTT processing
-			if (selrig->ICOMmainsub && selrig->inuse == onB) {  // disallowed operation
-				Fl::awake(update_UI_PTT);
-				return;
+			bool get = ptt_state();
+			int cnt = 0;
+			while ((get != PTT) && (cnt++ < 100)) {
+				MilliSleep(10);
+				get = ptt_state();
 			}
-			PTT = (nuvals.change == ON);
-			if (nuvals.change == ON) trace(1,"ptt ON");
-			else trace(1,"ptt OFF");
-			rigPTT(PTT);
-			{
-				bool get = ptt_state();
-				int cnt = 0;
-				while ((get != PTT) && (cnt++ < 100)) {
-					MilliSleep(10);
-					get = ptt_state();
-				}
-				std::stringstream s;
-				s << "ptt returned " << get << " in " << cnt * 10 << " msec";
-				trace(1, s.str().c_str());
-				Fl::awake(update_UI_PTT);
-			}
-			continue;
+			std::stringstream s;
+			s << "ptt returned " << get << " in " << cnt * 10 << " msec";
+			trace(1, s.str().c_str());
+			Fl::awake(update_UI_PTT);
 		}
+		return;
+	}
 
-		if (PTT) {
-			if ((nuvals.vfo.iBW != 255) ||
-				 (nuvals.vfo.imode != -1)) {
-				pending.push(nuvals);
-				continue; // while (!srvc_reqs.empty())
-			}
-		}
-
-		switch (nuvals.change) {
-			case vX:
-				if (selrig->inuse == onB)
-					serviceB(nuvals.vfo);
-				else
-					serviceA(nuvals.vfo);
-				break;
-			case vA:
-				serviceA(nuvals.vfo);
-				break;
-			case vB:
+	switch (nuvals.change) {
+		case vX:
+			if (selrig->inuse == onB)
 				serviceB(nuvals.vfo);
-				break;
-			case sA: // select A
-			{
-				selrig->selectA();
-				vfo = &vfoA;
-				if (selrig->name_ == rig_FT891.name_) {
-					// Restore mode, then freq and bandwidth after select
-					yaesu891UpdateA(&vfoA);
-				}
-				if (selrig->name_ == rig_FTdx10.name_) {
-					FTdx10_UpdateA(&vfoA);
-				}
-				rig_trace(2, "case sA ", printXCVR_STATE(vfoA).c_str());
-				Fl::awake(updateUI);
+			else
+				serviceA(nuvals.vfo);
+			break;
+		case vA:
+			serviceA(nuvals.vfo);
+			break;
+		case vB:
+			serviceB(nuvals.vfo);
+			break;
+		case sA: // select A
+			selrig->selectA();
+			vfo = &vfoA;
+			if (selrig->name_ == rig_FT891.name_) {
+				// Restore mode, then freq and bandwidth after select
+				yaesu891UpdateA(&vfoA);
 			}
-				break;
-			case sB: // select B
-			{
-				selrig->selectB();
-				vfo = &vfoB;
-				if (selrig->name_ == rig_FT891.name_) {
-					// Restore mode, then freq and bandwidth after select
+			if (selrig->name_ == rig_FTdx10.name_) {
+				FTdx10_UpdateA(&vfoA);
+			}
+			if (selrig->name_ == rig_FT2000.name_) {
+				progStatus.rfgain = selrig->get_rf_gain();
+			}
+			rig_trace(2, "case sA ", printXCVR_STATE(vfoA).c_str());
+			Fl::awake(updateUI);
+			break;
+		case sB: // select B
+			selrig->selectB();
+			vfo = &vfoB;
+			if (selrig->name_ == rig_FT891.name_) {
+				// Restore mode, then freq and bandwidth after select
 					yaesu891UpdateB(&vfoB);
 				}
-				if (selrig->name_ == rig_FTdx10.name_) {
-					FTdx10_UpdateB(&vfoB);
-				}
-				rig_trace(2, "case sB ", printXCVR_STATE(vfoB).c_str());
-				Fl::awake(updateUI);
+			if (selrig->name_ == rig_FTdx10.name_) {
+				FTdx10_UpdateB(&vfoB);
 			}
-				break;
-			case sON: case sOFF:
+			if (selrig->name_ == rig_FT2000.name_) {
+				progStatus.rfgain = selrig->get_rf_gain();
+			}
+			rig_trace(2, "case sB ", printXCVR_STATE(vfoB).c_str());
+			Fl::awake(updateUI);
+			break;
+		case sON: case sOFF:
 			{
-				int on = 0;
-				if (nuvals.change == sON) on = 1;
-				trace(1, (on ? "split ON" : "split OFF"));
-				rig_trace(2, "case sB ", printXCVR_STATE(vfoB).c_str());
-				if (selrig->can_split() || selrig->has_split_AB) {
-					selrig->set_split(on);
-					selrig->get_split();
-					progStatus.split = on;
-					Fl::awake(update_split, (void *)0);
-					if (selrig->ICOMmainsub) {
-						selrig->selectA();
-						vfo = &vfoA;
-					}
+			int on = 0;
+			if (nuvals.change == sON) on = 1;
+			trace(1, (on ? "split ON" : "split OFF"));
+			rig_trace(2, "case sB ", printXCVR_STATE(vfoB).c_str());
+			if (selrig->can_split() || selrig->has_split_AB) {
+				selrig->set_split(on);
+				selrig->get_split();
+				progStatus.split = on;
+				Fl::awake(update_split, (void *)0);
+				if (selrig->ICOMmainsub) {
+					selrig->selectA();
+					vfo = &vfoA;
 				}
 			}
-				break;
-			case SWAP:
-				trace(1, "execute swapab()");
-				rig_trace(1, "execute swapab()");
-				execute_swapAB();
-				break;
-			case A2B:
-				trace(1, "execute A2B()");
-				rig_trace(1, "execute A2B()");
-				execute_A2B();
-				break;
-			case FA2FB:
-				trace(1, "execute FA2FB");
-				rig_trace(1, "execute FA2FB");
-				execute_FA2FB();
-				break;
-			case FB2FA:
-				trace(1, "execute FB2FA");
-				rig_trace(1, "execute FB2FA");
-				execute_FB2FA();
-				break;
-			default:
-				trace(2, "default ", printXCVR_STATE(nuvals.vfo).c_str());
-				if (selrig->inuse == onB) serviceB(nuvals.vfo);
-				else serviceA(nuvals.vfo);
-				break;
-		}
+			}
+			break;
+		case SWAP:
+			trace(1, "execute swapab()");
+			rig_trace(1, "execute swapab()");
+			execute_swapAB();
+			break;
+		case A2B:
+			trace(1, "execute A2B()");
+			rig_trace(1, "execute A2B()");
+			execute_A2B();
+			break;
+		case FA2FB:
+			trace(1, "execute FA2FB");
+			rig_trace(1, "execute FA2FB");
+			execute_FA2FB();
+			break;
+		case FB2FA:
+			trace(1, "execute FB2FA");
+			rig_trace(1, "execute FB2FA");
+			execute_FB2FA();
+			break;
+		default:
+			trace(2, "default ", printXCVR_STATE(nuvals.vfo).c_str());
+			if (selrig->inuse == onB) serviceB(nuvals.vfo);
+			else serviceA(nuvals.vfo);
+			break;
 	}
 
-	{
-		while (!srvc_reqs.empty()) {
-			pending.push(srvc_reqs.front());
-			srvc_reqs.pop();
-		}
-		while (!pending.empty()) {
-			srvc_reqs.push(pending.front());
-			pending.pop();
-		}
-	}
 	Fl::awake(updateUI);
 }
 
 void find_bandwidth(XCVR_STATE &nuvals)
 {
-	if (selrig->has_int_bandwidth_control) {
-		nuvals.iBW  = (onA ? selrig->bwA : selrig->bwB);
-		return;
-	}
 	if (nuvals.iBW == 255) return;
 	if (!selrig->has_bandwidth_control) {
 		nuvals.iBW = 255;
@@ -1460,7 +1430,6 @@ void find_bandwidth(XCVR_STATE &nuvals)
 
 void serviceA(XCVR_STATE nuvals)
 {
-	bool A_changed;
 	if (nuvals.freq == 0) nuvals.freq = vfoA.freq;
 	if (nuvals.imode == -1) nuvals.imode = vfoA.imode;
 	if (nuvals.iBW == 255) nuvals.iBW = vfoA.iBW;
@@ -1475,89 +1444,86 @@ void serviceA(XCVR_STATE nuvals)
 					yaesu891UpdateA(&nuvals);
 					vfoA = nuvals;
 				} else {
-					selrig->set_modeA(nuvals.imode);
+					selrig->set_modeA(vfoA.imode = nuvals.imode);
 					selrig->get_modeA();
+					selrig->set_bwA(nuvals.iBW);
+					selrig->get_bwA();
+					selrig->set_vfoA(nuvals.freq);
+					selrig->get_vfoA();
+					Fl::awake(setFreqDispA);
+					return;
 				}
-				A_changed = true;
 			}
 			if (vfoA.iBW != nuvals.iBW) {
 				selrig->set_bwA(nuvals.iBW);
 				selrig->get_bwA();
-				A_changed = true;
 			}
 			if (vfoA.freq != nuvals.freq) {
 				selrig->set_vfoA(nuvals.freq);
 				selrig->get_vfoA();
-				A_changed = true;
 			}
 			vfoA = nuvals;
 		} else if (xcvr_name != rig_TT550.name_) {
 			trace(2, "B active, set vfo A", printXCVR_STATE(nuvals).c_str());
 			rig_trace(2, "B active, set vfo A", printXCVR_STATE(nuvals).c_str());
 			selrig->selectA();
-			if (vfoA.imode != nuvals.imode) {
+//			if (vfoA.imode != nuvals.imode) {
 				selrig->set_modeA(nuvals.imode);
 				selrig->get_modeA();
-				A_changed = true;
 				Fl::awake(updateUI);
-			}
-			if (vfoA.iBW != nuvals.iBW) {
+//			}
+//			if (vfoA.iBW != nuvals.iBW) {
 				selrig->set_bwA(nuvals.iBW);
 				selrig->get_bwA();
-				A_changed = true;
-			}
-			if (vfoA.freq != nuvals.freq) {
+//			}
+//			if (vfoA.freq != nuvals.freq) {
 				selrig->set_vfoA(nuvals.freq);
 				selrig->get_vfoA();
-				A_changed = true;
-			}
+//			}
 			selrig->selectB();
 			vfoA = nuvals;
 		}
-		if (A_changed) {
-			Fl::awake(setFreqDispA);
-		}
+		Fl::awake(setFreqDispA);
 		return;
 	}
 
 	trace(2, "service VFO A", printXCVR_STATE(nuvals).c_str());
 
-	if ((nuvals.imode != -1) ) {//&& (vfoA.imode != nuvals.imode)) {
+	if (nuvals.imode != -1)  {
 		if (selrig->name_ == rig_FT891.name_) {
 			// Mode change on ft891 can change frequency, so set all values
 			yaesu891UpdateA(&nuvals);
 			vfoA = nuvals;
 			set_bandwidth_control();
 		} else {
-			std::string m1, m2;
-			m1 = selrig->modes_[nuvals.imode];
-			m2 = selrig->modes_[vfoA.imode];
 			selrig->set_modeA(vfoA.imode = nuvals.imode);
 			selrig->get_modeA();
-			set_bandwidth_control();
-			vfoA.iBW = selrig->get_bwA();
+			selrig->set_bwA(nuvals.iBW);
+			selrig->get_bwA();
+			selrig->set_vfoA(nuvals.freq);
+			selrig->get_vfoA();
+			vfo = &vfoA;
+			Fl::awake(set_Mode_BW_control);
+			Fl::awake(setFreqDispA);
+			return;
 		}
 	}
 	if (vfoA.iBW != nuvals.iBW) {
 		selrig->set_bwA(vfoA.iBW = nuvals.iBW);
 		selrig->get_bwA();
-		A_changed = true;
 	}
 	if (vfoA.freq != nuvals.freq) {
 		trace(1, "change vfoA frequency");
 		selrig->set_vfoA(vfoA.freq = nuvals.freq);
 		selrig->get_vfoA();
-		A_changed = true;
 	}
 	vfo = &vfoA;
 
-	if (A_changed)
-		Fl::awake(setFreqDispA);
+	Fl::awake(setFreqDispA);
 }
 
 void serviceB(XCVR_STATE nuvals)
 {
-	bool B_changed;
 	if (nuvals.freq == 0) nuvals.freq = vfoB.freq;
 	if (nuvals.imode == -1) nuvals.imode = vfoB.imode;
 	if (nuvals.iBW == 255) nuvals.iBW = vfoB.iBW;
@@ -1571,74 +1537,91 @@ void serviceB(XCVR_STATE nuvals)
 					yaesu891UpdateB(&nuvals);
 					vfoB = nuvals;
 				} else {
-					selrig->set_modeB(nuvals.imode);
+					selrig->set_modeB(vfoB.imode = nuvals.imode);
 					selrig->get_modeB();
+					selrig->set_bwB(nuvals.iBW);
+					selrig->get_bwB();
+					selrig->set_vfoB(nuvals.freq);
+					selrig->get_vfoB();
+					Fl::awake(setFreqDispB);
+					return;
 				}
-				B_changed = true;
 			}
 			if (vfoB.iBW != nuvals.iBW) {
 				selrig->set_bwB(nuvals.iBW);
 				selrig->get_bwB();
-				B_changed = true;
 			}
 			if (vfoB.freq != nuvals.freq) {
 				selrig->set_vfoB(nuvals.freq);
 				selrig->get_vfoB();
-				B_changed = true;
 			}
 			vfoB = nuvals;
 		} else if (xcvr_name != rig_TT550.name_) {
 			trace(2, "A active, set vfo B", printXCVR_STATE(nuvals).c_str());
 			selrig->selectB();
-			if (vfoB.imode != nuvals.imode) {
+//			if (vfoB.imode != nuvals.imode) {
 				selrig->set_modeB(nuvals.imode);
 				selrig->get_modeB();
-				B_changed = true;
-			}
-			if (vfoB.iBW != nuvals.iBW) {
+//			}
+//			if (vfoB.iBW != nuvals.iBW) {
 				selrig->set_bwB(nuvals.iBW);
 				selrig->get_bwB();
-				B_changed = true;
-			}
-			if (vfoB.freq != nuvals.freq) {
+//			}
+//			if (vfoB.freq != nuvals.freq) {
 				selrig->set_vfoB(nuvals.freq);
 				selrig->get_vfoB();
-				B_changed = true;
-			}
+//			}
 			selrig->selectA();
 			vfoB = nuvals;
 		}
-		if (B_changed)
-			Fl::awake(setFreqDispB);
+		Fl::awake(setFreqDispB);
 		return;
 	}
 
 	trace(2, "service VFO B", printXCVR_STATE(nuvals).c_str());
 
-	if ((nuvals.imode != -1) && (vfoB.imode != nuvals.imode)) {
-		std::string m1, m2;
-		m1 = selrig->modes_[nuvals.imode];
-		m2 = selrig->modes_[vfoB.imode];
-		selrig->set_modeB(vfoB.imode = nuvals.imode);
-		selrig->get_modeB();
-		set_bandwidth_control();
-		vfoB.iBW = selrig->get_bwB();
+//	if ((nuvals.imode != -1) && (vfoB.imode != nuvals.imode)) {
+//		std::string m1, m2;
+//		m1 = selrig->modes_[nuvals.imode];
+//		m2 = selrig->modes_[vfoB.imode];
+//		selrig->set_modeB(vfoB.imode = nuvals.imode);
+//		selrig->get_modeB();
+//		set_bandwidth_control();
+//		vfoB.iBW = selrig->get_bwB();
+//	}
+
+	if (nuvals.imode != -1) {
+		if (selrig->name_ == rig_FT891.name_) {
+			// Mode change on ft891 can change frequency, so set all values
+			yaesu891UpdateB(&nuvals);
+			vfoB = nuvals;
+			set_bandwidth_control();
+		} else {
+			selrig->set_modeB(vfoB.imode = nuvals.imode);
+			selrig->get_modeB();
+			selrig->set_bwB(nuvals.iBW);
+			selrig->get_bwB();
+			selrig->set_vfoB(nuvals.freq);
+			selrig->get_vfoB();
+			Fl::awake(set_Mode_BW_control);
+			Fl::awake(setFreqDispB);
+			vfo = &vfoB;
+			return;
+		}
 	}
+
 	if (vfoB.iBW != nuvals.iBW) {
 		selrig->set_bwB(vfoB.iBW = nuvals.iBW);
 		selrig->get_bwB();
-		B_changed = true;
 	}
 	if (vfoB.freq != nuvals.freq) {
 		selrig->set_vfoB(vfoB.freq = nuvals.freq);
 		selrig->get_vfoB();
-		B_changed = true;
 	}
 
 	vfo = &vfoB;
 
-	if (B_changed)
-		Fl::awake(setFreqDispB);
+	Fl::awake(setFreqDispB);
 
 }
 
@@ -1769,13 +1752,8 @@ void * serial_thread_loop(void *d)
 			Fl::awake(serial_failed);
 		}
 
-//send any freq/mode/bw changes in the queu
-		if (!srvc_reqs.empty()) {
-			serviceQUE();
-		}
-
 		if (progStatus.poll_ptt) {
-			guard_lock lk(&mutex_serial);
+			guard_lock lk(&mutex_serial, "2");
 			check_ptt();
 		}
 
@@ -1791,12 +1769,12 @@ void * serial_thread_loop(void *d)
 			}
 
 			if (progStatus.poll_frequency) {
-				guard_lock lk(&mutex_serial);
+				guard_lock lk(&mutex_serial, "3");
 				read_vfo();
 			}
 
 			if ( tx_polling->poll != NULL && *(tx_polling->poll) ) {
-				guard_lock lk(&mutex_serial);
+				guard_lock lk(&mutex_serial, "4");
 				(tx_polling->pollfunc)();
 			}
 			if ((++tx_polling)->poll == NULL)
@@ -1812,11 +1790,12 @@ void * serial_thread_loop(void *d)
 
 			while ( rx_poll_group_1->poll != NULL ) {
 				if ( *(rx_poll_group_1->poll) ) {
-					guard_lock lk(&mutex_serial);
+					guard_lock lk(&mutex_serial, "5");
 					(rx_poll_group_1->pollfunc)();
 					++rx_poll_group_1;
 					break;
 				}
+				MilliSleep(1);
 				++rx_poll_group_1;
 			}
 			if ((rx_poll_group_1)->poll == NULL)
@@ -1824,11 +1803,12 @@ void * serial_thread_loop(void *d)
 
 			while ( rx_poll_group_2->poll != NULL ) {
 				if ( *(rx_poll_group_2->poll) ) {
-					guard_lock lk(&mutex_serial);
+					guard_lock lk(&mutex_serial, "6");
 					(rx_poll_group_2->pollfunc)();
 					++rx_poll_group_2;
 					break;
 				}
+				MilliSleep(1);
 				++rx_poll_group_2;
 			}
 			if ((rx_poll_group_2)->poll == NULL)
@@ -1836,18 +1816,19 @@ void * serial_thread_loop(void *d)
 
 			while ( rx_poll_group_3->poll != NULL ) {
 				if ( *(rx_poll_group_3->poll) ) {
-					guard_lock lk(&mutex_serial);
+					guard_lock lk(&mutex_serial, "7");
 					(rx_poll_group_3->pollfunc)();
 					++rx_poll_group_3;
 					break;
 				}
+				MilliSleep(1);
 				++rx_poll_group_3;
 			}
 			if ((rx_poll_group_3)->poll == NULL)
 				rx_poll_group_3 = &RX_poll_group_3[0];
 
 			if (menu1 < 9  && selrig->name_ == rig_QCXP.name_) {
-				guard_lock lk(&mutex_serial);
+				guard_lock lk(&mutex_serial, "8");
 				read_menu();
 			}
 
@@ -1862,11 +1843,14 @@ serial_bypass_loop: ;
 
 void setBW()
 {
-	XCVR_STATE fm = *vfo;
-	fm.src = UI;
-	fm.iBW = opBW->index();
-	guard_lock que_lock( &mutex_srvc_reqs, "setBW" );
-	srvc_reqs.push( VFOQUEUE((selrig->inuse == onB ? vB : vA), fm));
+	guard_lock serlock( &mutex_serial );
+	if (selrig->inuse == onB) {
+		vfo->iBW = vfoB.iBW = opBW->index();
+		selrig->set_bwB(vfo->iBW);
+	} else {
+		vfo->iBW = vfoA.iBW = opBW->index();
+		selrig->set_bwA(vfo->iBW);
+	}
 }
 
 void setDSP()
@@ -1874,8 +1858,7 @@ void setDSP()
 	XCVR_STATE fm = *vfo;
 	fm.src = UI;
 	fm.iBW = ((opDSP_hi->index() << 8) | 0x8000) | (opDSP_lo->index() & 0xFF) ;
-	guard_lock que_lock( & mutex_srvc_reqs, "setDSP" );
-	srvc_reqs.push ( VFOQUEUE((selrig->inuse == onB ? vB : vA), fm));
+	serviceXCVR( VFOQUEUE((selrig->inuse == onB ? vB : vA), fm) );
 }
 
 void selectDSP()
@@ -1897,9 +1880,14 @@ void selectDSP()
 
 void selectFILT()
 {
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "9");
 	btnFILT->label(selrig->nextFILT());
 	btnFILT->redraw_label();
+	if (selrig->inuse == onB)
+		vfoB.iBW = vfo->iBW = selrig->get_bwB();
+	else
+		vfoA.iBW = vfo->iBW = selrig->get_bwA();
+	setBWControl(NULL);
 }
 
 void selectCENTER()
@@ -2003,94 +1991,66 @@ void updateTCI(void *d)
 		btnCENTER->deactivate();
 		btnCENTER->show();
 		opCENTER->hide();
-		opBW->index(vfo->iBW);
+		if (vfo->iBW != opBW->index())
+			opBW->index(vfo->iBW);
 		opBW->resize(opDSP_lo->x(), opDSP_lo->y(), opDSP_lo->w(), opDSP_lo->h());
 		opBW->redraw();
 		opBW->show();
 	}
 } 
 
-static int last_FLEX1500_bw = -1;
-static int last_FLEX1500_inner = -1;
-static int last_FLEX1500_outer = -1;
-static int last_FLEX1500_mode = -1;
-
 void updateFLEX1500(void *d)
 {
 	if (!(	selrig->name_ == rig_FLEX1500.name_) )
 		return;
 
-	vfo->FilterInner = selrig->get_pbt_inner();
-	vfo->FilterOuter = selrig->get_pbt_outer();
-
-	if (last_FLEX1500_mode != vfo->imode) {
-		last_FLEX1500_mode = vfo->imode;
-		switch (vfo->imode) {
-			case RIG_FLEX1500::AM :
-			case RIG_FLEX1500::SAM :
-			case RIG_FLEX1500::DSB :
-			case RIG_FLEX1500::FM :
-				opFilterInner->minimum(-8000);	opFilterInner->maximum(0);
-				opFilterInner->step(10); opFilterInner->lstep(510);
-				opFilterOuter->minimum(0); 		opFilterOuter->maximum(8000);
-				opFilterOuter->step(10); opFilterOuter->lstep(500);
-				break;
-			case RIG_FLEX1500::LSB :
-				opFilterInner->minimum(-4000);	opFilterInner->maximum(0);
-				opFilterInner->step(10); opFilterInner->lstep(100);
-				opFilterOuter->minimum(-4000); 	opFilterOuter->maximum(0);
-				opFilterOuter->step(10); opFilterOuter->lstep(100);
-				break;
-			case RIG_FLEX1500::USB :
-				opFilterInner->minimum(0);	opFilterInner->maximum(4000);
-				opFilterInner->step(10); opFilterInner->lstep(100);
-				opFilterOuter->minimum(0);	opFilterOuter->maximum(4000);
-				opFilterOuter->step(10); opFilterOuter->lstep(100);
-				break;
-			default: case RIG_FLEX1500::CWL :
-				opFilterInner->minimum(-1500);	opFilterInner->maximum(0);
-				opFilterInner->step(5); opFilterInner->lstep(25);
-				opFilterOuter->minimum(-1500);	opFilterOuter->maximum(0);
-				opFilterOuter->step(5); opFilterOuter->lstep(25);
-				break;
-			case RIG_FLEX1500::CWU:
-				opFilterInner->minimum(0);	opFilterInner->maximum(1500);
-				opFilterInner->step(5); opFilterInner->lstep(25);
-				opFilterOuter->minimum(0);	opFilterOuter->maximum(1500);
-				opFilterOuter->step(5); opFilterOuter->lstep(25);
-				break;
-			case RIG_FLEX1500::DIGL: case RIG_FLEX1500::DIGU:
-				opFilterInner->minimum(0);	opFilterInner->maximum(1500);
-				opFilterInner->step(10); opFilterInner->lstep(100);
-				opFilterOuter->minimum(0); 		opFilterOuter->maximum(1500);
-				opFilterOuter->step(10); opFilterOuter->lstep(100);
-				break;
-			case RIG_FLEX1500::DRM:
-				opFilterInner->minimum(-5000);	opFilterInner->maximum(0);
-				opFilterInner->step(10); opFilterInner->lstep(100);
-				opFilterOuter->minimum(0); 		opFilterOuter->maximum(5000);
-				opFilterOuter->step(10); opFilterOuter->lstep(100);
-				break;
-		}
-
-		updateBandwidthControl((void *)0);
-	}
-
-	if (last_FLEX1500_bw != vfo->iBW) opBW->index(last_FLEX1500_bw = vfo->iBW);
-	if (last_FLEX1500_inner != vfo->FilterInner) opFilterInner->value(last_FLEX1500_inner = vfo->FilterInner);
-	if (last_FLEX1500_outer != vfo->FilterOuter) opFilterOuter->value(last_FLEX1500_outer = vfo->FilterOuter);
-
-	std::string smode = opMODE->value();
-
 	btnCENTER->hide();
 	opCENTER->hide();
 
-	opFilterInner->redraw();
-	opFilterOuter->redraw();
+	switch (vfo->imode) {
+		case RIG_FLEX1500::AM :
+		case RIG_FLEX1500::SAM :
+		case RIG_FLEX1500::DSB :
+		case RIG_FLEX1500::FM :
+			sldrINNER->minimum(-8000); sldrINNER->maximum(0); sldrINNER->step(10);
+			sldrOUTER->minimum(0); sldrOUTER->maximum(8000); sldrOUTER->step(10);
+			break;
+		case RIG_FLEX1500::LSB :
+			sldrINNER->minimum(-4000); sldrINNER->maximum(0); sldrINNER->step(10);
+			sldrOUTER->minimum(-4000); sldrOUTER->maximum(0); sldrOUTER->step(10);
+			break;
+		case RIG_FLEX1500::USB :
+			sldrINNER->minimum(0); sldrINNER->maximum(4000); sldrINNER->step(10);
+			sldrOUTER->minimum(0); sldrOUTER->maximum(4000); sldrOUTER->step(10);
+			break;
+		default: case RIG_FLEX1500::CWL :
+			sldrINNER->minimum(-1500); sldrINNER->maximum(0); sldrINNER->step(5);
+			sldrOUTER->minimum(-1500); sldrOUTER->maximum(0); sldrOUTER->step(5);
+			break;
+		case RIG_FLEX1500::CWU:
+			sldrINNER->minimum(0); sldrINNER->maximum(1500); sldrINNER->step(5);
+			sldrOUTER->minimum(0); sldrOUTER->maximum(1500); sldrOUTER->step(5);
+			break;
+		case RIG_FLEX1500::DIGL: case RIG_FLEX1500::DIGU:
+			sldrINNER->minimum(0); sldrINNER->maximum(1500); sldrINNER->step(10);
+			sldrOUTER->minimum(0); sldrOUTER->maximum(1500); sldrOUTER->step(10);
+			break;
+		case RIG_FLEX1500::DRM:
+			sldrINNER->minimum(-5000); sldrINNER->maximum(0); sldrINNER->step(10);
+			sldrOUTER->minimum(0); sldrOUTER->maximum(5000); sldrOUTER->step(10);
+			break;
+	}
 
-	opBW->redraw();
-	opBW->show();
+	std::string sBW = opBW->value();
+	if (sBW.find("Var") != std::string::npos) {
+		sldrINNER->activate();
+		sldrOUTER->activate();
+	} else {
+		sldrINNER->deactivate();
+		sldrOUTER->deactivate();
+	}
 
+	updateBandwidthControl((void *)0);
 
 } 
 
@@ -2104,12 +2064,12 @@ void set_bandwidth_control()
 {
 	if (!selrig->has_bandwidth_control) return;
 
-	if (selrig->name_ != rig_K3.name_) {
-		vfo->iBW = selrig->def_bandwidth(vfo->imode);
-		if (vfo->iBW < 256) {
-			vfo->iBW = selrig->def_bandwidth(vfo->imode);
-		}
-	}
+//	if (selrig->name_ != rig_K3.name_) {
+//		vfo->iBW = selrig->def_bandwidth(vfo->imode);
+//		if (vfo->iBW < 256) {
+//			vfo->iBW = selrig->def_bandwidth(vfo->imode);
+//		}
+//	}
 	if (selrig->inuse == onB) {
 		vfoB.iBW = vfo->iBW = selrig->get_bwB();
 	} else {
@@ -2120,9 +2080,10 @@ void set_bandwidth_control()
 }
 
 void TRACED ( updateBandwidthControl, void *d )
-	if (xcvr_name == rig_K3.name_ ||
-		xcvr_name == rig_KX3.name_ ||
-		xcvr_name == rig_K4.name_) {
+	if (//xcvr_name == rig_K3.name_ ||
+		xcvr_name == rig_KX3.name_
+		|| xcvr_name == rig_K4.name_
+		) {
 		return;
 	}
 	if (selrig->has_dsp_controls) {
@@ -2138,7 +2099,6 @@ void TRACED ( updateBandwidthControl, void *d )
 				LOG_ERROR("%s", e.what());
 			}
 			opBW->hide();
-			opBW->hide();
 			opDSP_lo->index(vfo->iBW & 0xFF);
 			opDSP_lo->hide();
 			opDSP_hi->index((vfo->iBW >> 8) & 0x7F);
@@ -2153,12 +2113,10 @@ void TRACED ( updateBandwidthControl, void *d )
 			opDSP_hi->hide();
 			btnDSP->hide();
 			btnFILT->hide();
-			opBW->clear();
+//			opBW->clear();
 			try {
-				selrig->bandwidths_ = selrig->bwtable(vfo->imode);
-				for (size_t i = 0; i < selrig->bandwidths_.size(); i++)
-					opBW->add(selrig->bandwidths_.at(i).c_str());
-				opBW->index(vfo->iBW);
+				if (vfo->iBW != opBW->index())
+					opBW->index(vfo->iBW);
 			} catch (const std::exception& e) {
 				LOG_ERROR("%s", e.what());
 				opBW->index(0);
@@ -2171,13 +2129,10 @@ void TRACED ( updateBandwidthControl, void *d )
 		opDSP_lo->hide();
 		opDSP_hi->hide();
 		btnDSP->hide();
-		opBW->clear();
+//		opBW->clear();
 		try {
-		selrig->bandwidths_ = selrig->bwtable(vfo->imode);
-			for (size_t i = 0; i < selrig->bandwidths_.size(); i++) { 
-				opBW->add(selrig->bandwidths_.at(i).c_str());
-			}
-			opBW->index(vfo->iBW);
+			if (vfo->iBW != opBW->index())
+				opBW->index(vfo->iBW);
 		} catch (const std::exception& e) {
 			LOG_ERROR("%s", e.what());
 			opBW->index(0);
@@ -2206,33 +2161,104 @@ void TRACED ( updateBandwidthControl, void *d )
 		opDSP_lo->hide();
 		opDSP_hi->hide();
 	}
+
+//	if (selrig->name_ == rig_FLEX1500.name_) {
+//		std::string sBW = opBW->value();
+//		if (sBW.find("Var") != std::string::npos) {
+//			sldrINNER->activate();
+//			sldrOUTER->activate();
+//		} else {
+//			sldrINNER->deactivate();
+//			sldrOUTER->deactivate();
+//		}
+//		sldrINNER->redraw();
+//		sldrOUTER->redraw();
+//	}
 }
 
 void setMode()
 {
-	XCVR_STATE fm = *vfo;
-	fm.imode = opMODE->index();
-	fm.iBW = selrig->def_bandwidth(fm.imode);
-	fm.src = UI;
-	if (selrig->has_FILTER) {
-		fm.filter = selrig->get_FILT(fm.imode);
-		if (selrig->inuse == onB) fm.filter = selrig->get_FILT(fm.imode);
+	guard_lock serlock( &mutex_serial );
+	if (selrig->inuse == onB) {
+		vfo->imode = vfoB.imode = opMODE->index();
+		selrig->set_modeB(vfo->imode);
+		vfo->iBW = vfoB.iBW = selrig->def_bandwidth(vfo->imode);
+		selrig->set_bwB(vfo->iBW);
+	} else {
+		vfo->imode = vfoA.imode = opMODE->index();
+		selrig->set_modeA(vfo->imode);
+		vfo->iBW = vfoA.iBW = selrig->def_bandwidth(vfo->imode);
+		selrig->set_bwA(vfo->iBW);
 	}
-
-	guard_lock que_lock( &mutex_srvc_reqs, "setMode" );
-	srvc_reqs.push(VFOQUEUE( (selrig->inuse == onB ? vB : vA), fm));
+	set_Mode_BW_control(NULL);
 }
 
 void sortList() {
-	if (!numinlist) return;
-	ATAG_XCVR_STATE temp;
-	for (int i = 0; i < numinlist - 1; i++)
-		for (int j = i + 1; j < numinlist; j++)
-			if (oplist[i].freq > oplist[j].freq) {
-					temp = oplist[i];
-					oplist[i] = oplist[j];
-					oplist[j] = temp;
+	if (numinlist < 2) return;
+	bool swap = false;
+	int comp = 0;
+	ATAG_XCVR_STATE temp, *A, *B;
+	for (int i = 0; i < numinlist - 1; i++) {
+		A = &oplist[i];
+		for (int j = i + 1; j < numinlist; j++) {
+			B = &oplist[j];
+			swap = false;
+			if (progStatus.mem_sortby == "FREQ") {
+				if (A->freq > B->freq) swap = true;
+				else if (A->freq == B->freq) {
+					if (A->imode > B->imode) swap = true;
+					else if (A->imode == B->imode) {
+						if (A->iBW > B->iBW) swap = true;
+						else {
+							comp = strcasecmp(A->alpha_tag, B->alpha_tag);
+							if (comp > 0) swap = true;
+						}
+					}
+				}
+			} else if (progStatus.mem_sortby == "BW") {
+				if (A->iBW > B->iBW) swap = true;
+				else if (A->iBW == B->iBW) {
+					if (A->freq > B->freq) swap = true;
+					else if (A->freq == B->freq) {
+						if (A->imode > B->imode) swap = true;
+						else if (A->imode == B->imode) {
+							comp = strcasecmp(A->alpha_tag, B->alpha_tag);
+							if (comp > 0) swap = true;
+						}
+					}
+				}
+			} else if (progStatus.mem_sortby == "MODE") {
+				if (A->imode > B->imode) swap = true;
+				else if (A->imode == B->imode) {
+					if (A->freq > B->freq) swap = true;
+					else if (A->freq == B->freq) {
+						if (A->iBW > B->iBW) swap = true;
+						else if (A->iBW == B->iBW) {
+							comp = strcasecmp(A->alpha_tag, B->alpha_tag);
+							if (comp > 0) swap = true;
+						}
+					}
+				}
+			} else {
+				comp = strcasecmp(A->alpha_tag, B->alpha_tag);
+				if (comp > 0) swap = true;
+				else if (comp == 0) {
+					if (A->freq > B->freq) swap = true;
+					else if (A->freq == B->freq) {
+					if (A->imode > B->imode) swap = true;
+						else if (A->imode == B->imode) {
+							if (A->iBW > B->imode) swap = true;
+						}
+					}
+				}
 			}
+			if (swap) {
+				temp = oplist[i];
+				oplist[i] = oplist[j];
+				oplist[j] = temp;
+			}
+		}
+	}
 }
 
 void clearList() {
@@ -2255,9 +2281,6 @@ void updateSelect() {
 	FreqSelect->clear();
 	if (!numinlist) return;
 	sortList();
-// stripe lines
-	int bg1, bg2, bg_clr;
-	bg1 = FL_WHITE; bg2 = FL_LIGHT2;
 
 	for (int n = 0; n < numinlist; n++) {
 		memset(szline, 0, sizeof(szline));
@@ -2266,22 +2289,22 @@ void updateSelect() {
 			szatag[i] = oplist[n].alpha_tag[i];
 			if (szatag[i] == '\n') szatag[i] = ' ';
 		}
-		bg_clr = (n % 2) ? bg1 : bg2;
-		snprintf(szline, sizeof(szline), "\
-@F%d@S%d@B%d@r%.3f\t\
-@F%d@S%d@B%d@.|\t\
-@F%d@S%d@B%d@r%s\t\
-@F%d@S%d@B%d@.|\t\
-@F%d@S%d@B%d@r%s\t\
-@F%d@S%d@B%d@.|\t\
-@F%d@S%d@B%d@.%s",
-			progStatus.memfontnbr, progStatus.memfontsize, bg_clr, oplist[n].freq / 1000.0,
-			progStatus.memfontnbr, progStatus.memfontsize, bg_clr,
-			progStatus.memfontnbr, progStatus.memfontsize, bg_clr, selrig->get_bwname_(oplist[n].iBW, oplist[n].imode),
-			progStatus.memfontnbr, progStatus.memfontsize, bg_clr,
-			progStatus.memfontnbr, progStatus.memfontsize, bg_clr, selrig->get_modename_(oplist[n].imode),
-			progStatus.memfontnbr, progStatus.memfontsize, bg_clr,
-			progStatus.memfontnbr, progStatus.memfontsize, bg_clr, szatag );
+		snprintf(szline, sizeof(szline),
+"@F%d@S%d@r%.3f\t\
+@F%d@S%d@.|\t\
+@F%d@S%d@r%s\t\
+@F%d@S%d@.|\t\
+@F%d@S%d@r%s\t\
+@F%d@S%d@.|\t\
+@F%d@S%d@.%s",
+			progStatus.memfontnbr, progStatus.memfontsize, oplist[n].freq / 1000.0,
+			progStatus.memfontnbr, progStatus.memfontsize, 
+			progStatus.memfontnbr, progStatus.memfontsize, selrig->get_bwname_(oplist[n].iBW, oplist[n].imode),
+			progStatus.memfontnbr, progStatus.memfontsize, 
+			progStatus.memfontnbr, progStatus.memfontsize, selrig->get_modename_(oplist[n].imode),
+			progStatus.memfontnbr, progStatus.memfontsize, 
+			progStatus.memfontnbr, progStatus.memfontsize, szatag );
+
 		FreqSelect->add (szline);
 	}
 	inAlphaTag->value("");
@@ -2386,8 +2409,7 @@ void buildlist() {
 // flrig front panel changed
 
 void movFreqA(Fl_Widget *, void *) {
-	guard_lock serial(&mutex_serial);
-
+	guard_lock serial(&mutex_serial, "10");
 	if (!selrig->can_change_alt_vfo  && selrig->inuse == onB) {
 		selrig->selectA();
 		vfoA.freq = FreqDispA->value();
@@ -2400,7 +2422,7 @@ void movFreqA(Fl_Widget *, void *) {
 }
 
 void movFreqB(Fl_Widget *, void *) {
-	guard_lock serial(&mutex_serial);
+	guard_lock serial(&mutex_serial, "11");
 	if (!selrig->can_change_alt_vfo  && selrig->inuse == onA) {
 		selrig->selectB();
 		vfoB.freq = FreqDispB->value();
@@ -2512,31 +2534,22 @@ void execute_swapAB()
 
 void cbAswapB()
 {
-	guard_lock lock(&mutex_srvc_reqs, "cbAswapB");
+	VFOQUEUE xcvr;
 	if ((Fl::event_state() & FL_SHIFT) == FL_SHIFT) {
-		VFOQUEUE xcvr;
 		xcvr.change = FA2FB;
 		trace(1, "cb VfoA freq -> VfoB freq");
-		srvc_reqs.push(xcvr);
 	} else if ((Fl::event_state() & FL_CTRL) == FL_CTRL) {
-		VFOQUEUE xcvr;
 		xcvr.change = FB2FA;
 		trace(1, "cb VfoB freq -> VfoA freq");
-		srvc_reqs.push(xcvr);
 	} else {
 		if (Fl::event_button() == FL_RIGHT_MOUSE) {
-			VFOQUEUE xcvr;
 			xcvr.change = A2B;
 			trace(1, "cb Active->Inactive vfo");
-			srvc_reqs.push(xcvr);
 		} else {
-			guard_lock lock2(&mutex_serial, "cbAswsapB");
-//			execute_swapAB();
-			VFOQUEUE xcvr;
 			xcvr.change = SWAP;
 			trace(1, "cb SWAP");
-			srvc_reqs.push(xcvr);
 		}
+		serviceXCVR(xcvr);
 	}
 }
 
@@ -2554,12 +2567,13 @@ void execute_A2B()
 		FreqDispB->value(vfoB.freq);
 	}
 	if (selrig->ICOMmainsub) {
+		trace(1, "execute A2B() 2");
 		selrig->selectA();
 		selrig->A2B();
 		vfoB = vfoA;
 		vfo = &vfoA;
 	} else if (selrig->has_a2b) {
-		trace(1,"execute A2B() 2");
+		trace(1,"execute A2B() 3");
 		selrig->A2B();
 		if (selrig->inuse == onB) {
 			vfoA = vfoB;
@@ -2569,6 +2583,7 @@ void execute_A2B()
 			FreqDispB->value(vfoB.freq);
 		}
 	} else {
+		trace(1,"execute A2B() 4");
 		if (selrig->inuse == onB) {
 			vfoA = vfoB;
 			if (selrig->name_ == rig_FT891.name_) {
@@ -2626,8 +2641,12 @@ void highlight_vfo(void *d)
 	if (selrig->inuse == onB) {
 		FreqDispA->SetCOLORS( norm_fg, dim_bg );
 		FreqDispB->SetCOLORS( norm_fg, norm_bg );
-		btnA->value(0);
-		btnB->value(1);
+		if (selrig->name_ == rig_tci_sundx.name_ || selrig->name_ == rig_tci_sunpro.name_) {
+			btnA->value(1);
+		} else {
+			btnA->value(0);
+			btnB->value(1);
+		}
 		FreqDispB->activate();
 		if (selrig->can_change_alt_vfo)
 			FreqDispA->activate();
@@ -2636,8 +2655,12 @@ void highlight_vfo(void *d)
 	} else {
 		FreqDispA->SetCOLORS( norm_fg, norm_bg );
 		FreqDispB->SetCOLORS( norm_fg, dim_bg);
-		btnA->value(1);
-		btnB->value(0);
+		if (selrig->name_ == rig_tci_sundx.name_ || selrig->name_ == rig_tci_sunpro.name_) {
+			btnA->value(0);
+		} else {
+			btnA->value(1);
+			btnB->value(0);
+		}
 		FreqDispA->activate();
 		if (selrig->can_change_alt_vfo)
 			FreqDispB->activate();
@@ -2657,21 +2680,21 @@ void cb_set_split(int val)
 	VFOQUEUE xcvr_split;
 	if (val) xcvr_split.change = sON;
 	else       xcvr_split.change = sOFF;
+	serviceXCVR(xcvr_split);
 	trace(1, (val ? "cb_set_split(ON)" : "cb_set_split(OFF)"));
-	srvc_reqs.push(xcvr_split);
 }
 
 void cb_selectA()
 {
-	guard_lock que_lock( &mutex_srvc_reqs, "cb_selectA");
-	srvc_reqs.push (VFOQUEUE(sA, vfoA));
+	serviceXCVR(VFOQUEUE(sA, vfoA));
+	xml_trace(2, "cb_selectA() ", printXCVR_STATE(vfoA).c_str());
 	return;
 }
 
 void cb_selectB()
 {
-	guard_lock que_lock( &mutex_srvc_reqs, "cb_selectB");
-	srvc_reqs.push (VFOQUEUE(sB, vfoB));
+	serviceXCVR(VFOQUEUE(sB, vfoB));
+	xml_trace(2, "cb_selectB() ", printXCVR_STATE(vfoB).c_str());
 	return;
 }
 
@@ -2687,21 +2710,41 @@ void selectFreq() {
 	int n = FreqSelect->value(); // This is the number of the selected line; not the line's value.
 	if (!n) return;
 
-	n--;
 	XCVR_STATE fm;
-	fm.freq  = oplist[n].freq;
-	fm.imode = oplist[n].imode;
-	fm.iBW   = oplist[n].iBW;
+	fm.freq  = oplist[n-1].freq;
+	fm.imode = oplist[n-1].imode;
+	fm.iBW   = oplist[n-1].iBW;
 	fm.src   = UI;
-	if (selrig->inuse == onA) {
-		FreqDispA->value(fm.freq);
-		guard_lock que_lock(&mutex_srvc_reqs, "selectFreq on A");
-		srvc_reqs.push(VFOQUEUE(vA, fm));
-	} else {
-		FreqDispB->value(fm.freq);
-		guard_lock que_lock(&mutex_srvc_reqs, "selectFreq on B");
-		srvc_reqs.push(VFOQUEUE(vB, fm));
+
+	guard_lock serial(&mutex_serial, "selectFreq");
+	if (selrig->inuse == onB) {
+
+		selrig->set_vfoB(fm.freq);
+		vfoB.freq = fm.freq;
+		Fl::awake(setFreqDispB);
+
+		vfo->imode = vfoB.imode = fm.imode;
+		selrig->set_modeB(fm.imode);
+		Fl::awake(set_Mode_BW_control);
+
+		vfo->iBW = vfoB.iBW = fm.iBW;
+		selrig->set_bwB(vfo->iBW);
+
+	}else {
+
+		selrig->set_vfoA(fm.freq);
+		vfoA.freq = fm.freq;
+		Fl::awake(setFreqDispA);
+
+		vfo->imode = vfoA.imode = fm.imode;
+		selrig->set_modeA(fm.imode);
+		Fl::awake(set_Mode_BW_control);
+
+		vfo->iBW = vfoA.iBW = fm.iBW;
+		selrig->set_bwA(vfo->iBW);
+
 	}
+
 }
 
 #include <FL/names.h>
@@ -2770,6 +2813,8 @@ void addFreq() {
 		int bw;
 		if (btnDSP->visible())
 			bw = ((opDSP_hi->index() << 8) | 0x8000) | (opDSP_lo->index() & 0xFF) ;
+		else if (opBW_B->visible())
+			bw = opBW_B->index();
 		else
 			bw = opBW->index();
 		for (int n = 0; n < numinlist; n++)
@@ -2788,6 +2833,8 @@ void addFreq() {
 		int bw;
 		if (btnDSP->visible())
 			bw = ((opDSP_hi->index() << 8) | 0x8000) | (opDSP_lo->index() & 0xFF) ;
+		else if (opBW_A->visible())
+			bw = opBW_A->index();
 		else
 			bw = opBW->index();
 		for (int n = 0; n < numinlist; n++)
@@ -2806,7 +2853,7 @@ void cbRIT()
 {
 	trace(1, "cbRIT()");
 	if (selrig->has_rit  && cntRIT) {
-		guard_lock serial_lock(&mutex_serial);
+		guard_lock serial_lock(&mutex_serial, "13");
 		selrig->setRit((int)cntRIT->value());
 	}
 }
@@ -2814,7 +2861,7 @@ void cbRIT()
 void cbXIT()
 {
 	trace(1, "cbXIT()");
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "14");
 	selrig->setXit((int)cntXIT->value());
 }
 
@@ -2822,7 +2869,7 @@ void cbBFO()
 {
 	if (selrig->has_bfo) {
 		trace(1, "cbBFO()");
-		guard_lock serial_lock(&mutex_serial);
+		guard_lock serial_lock(&mutex_serial, "15");
 		selrig->setBfo((int)cntBFO->value());
 	}
 }
@@ -2831,10 +2878,15 @@ void cbAttenuator()
 {
 	trace(1, "cbAttenuator()");
 
-	selrig->set_attenuator ( progStatus.attenuator = selrig->next_attenuator() );
+	{
+		guard_lock serial_lock(&mutex_serial, "16");
+		selrig->set_attenuator ( progStatus.attenuator = selrig->next_attenuator() );
 
+		if (xcvr_name == rig_K4.name_)
+			selrig->get_attenuator();
+	}
 	btnAttenuator->value( progStatus.attenuator > 0 ? 1 : 0);
-	btnAttenuator->label( selrig->ATT_label() );
+	btnAttenuator->label( selrig->att_label() );
 	btnAttenuator->redraw_label();
 	btnAttenuator->redraw();
 
@@ -2856,10 +2908,15 @@ void cbPreamp()
 		return;
 	}
 
-	selrig->set_preamp ( progStatus.preamp = selrig->next_preamp() );
+	{
+		guard_lock serial_lock(&mutex_serial, "17");
+		selrig->set_preamp ( progStatus.preamp = selrig->next_preamp() );
+		if (xcvr_name == rig_K4.name_)
+			selrig->get_preamp();
+	}
 
 	btnPreamp->value( progStatus.preamp > 0 ? 1 : 0);
-	btnPreamp->label( selrig->PRE_label() );
+	btnPreamp->label( selrig->pre_label() );
 	btnPreamp->redraw_label();
 	btnPreamp->redraw();
 
@@ -2874,7 +2931,7 @@ void setPreampControl(void *d)
 
 void cbAN()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "18");
 	trace(1, "cbAN()");
 	progStatus.auto_notch = btnAutoNotch->value();
 	selrig->set_auto_notch(progStatus.auto_notch);
@@ -2886,7 +2943,7 @@ void cbbtnNotch()
 
 	int val = 0, cnt = 0;
 	{
-		guard_lock serial_lock(&mutex_serial);
+		guard_lock serial_lock(&mutex_serial, "19");
 		progStatus.notch = btnNotch->value();
 		selrig->set_notch(progStatus.notch, progStatus.notch_val);
 	}
@@ -2908,7 +2965,7 @@ void setNotch()
 	int ev = Fl::event();
 	if (ev == FL_LEAVE || ev == FL_ENTER) return;
 
-	guard_lock lock( &mutex_serial);
+	guard_lock lock( &mutex_serial, "20");
 
 	if (sldrNOTCH) {
 		progStatus.notch_val = sldrNOTCH->value();
@@ -2997,7 +3054,7 @@ void setIFshift()
 	progStatus.shift_val = set;
 
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "21");
 	if (xcvr_name == rig_TS990.name_) {
 		if (progStatus.shift)
 			selrig->set_monitor(1);
@@ -3009,7 +3066,7 @@ void setIFshift()
 
 void cbIFsh()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "22");
 	trace(1, "setIFsh()");
 
 	int btn, set, cnt = 0;
@@ -3037,7 +3094,7 @@ void setLOCK()
 {
 	progStatus.pbt_lock = btnLOCK->value();
 	if (progStatus.pbt_lock) {
-		guard_lock serial_lock(&mutex_serial);
+		guard_lock serial_lock(&mutex_serial, "23");
 		progStatus.pbt_outer = progStatus.pbt_inner;
 		sldrOUTER->value(progStatus.pbt_outer);
 		selrig->set_pbt_outer(progStatus.pbt_outer);
@@ -3047,9 +3104,23 @@ void setLOCK()
 
 void setINNER()
 {
+	if (selrig->name_ == rig_FLEX1500.name_) {
+		progStatus.pbt_inner = sldrINNER->value();
+		selrig->set_pbt( progStatus.pbt_inner, progStatus.pbt_outer);
+		return;
+	}
+
 	progStatus.pbt_inner = sldrINNER->value();
+	if (progStatus.pbt_inner == 0) {
+		sldrINNER->value(1); sldrINNER->redraw();
+		sldrINNER->value(0); sldrINNER->redraw();
+	}
 	if (progStatus.pbt_lock) {
 		progStatus.pbt_outer = progStatus.pbt_inner;
+		if (progStatus.pbt_outer == 0) {
+			sldrOUTER->value(1);
+			sldrOUTER->redraw();
+		}
 		sldrOUTER->value(progStatus.pbt_outer);
 		sldrOUTER->redraw();
 	}
@@ -3061,7 +3132,7 @@ void setINNER()
 		return;
 	}
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "24");
 	selrig->set_pbt_inner(progStatus.pbt_inner);
 	selrig->get_pbt_inner();
 	if (progStatus.pbt_lock) {
@@ -3072,9 +3143,23 @@ void setINNER()
 
 void setOUTER()
 {
+	if (selrig->name_ == rig_FLEX1500.name_) {
+		progStatus.pbt_outer = sldrOUTER->value();
+		selrig->set_pbt( progStatus.pbt_inner, progStatus.pbt_outer);
+		return;
+	}
+
 	progStatus.pbt_outer = sldrOUTER->value();
+	if (progStatus.pbt_outer == 0) {
+		sldrOUTER->value(1); sldrOUTER->redraw();
+		sldrOUTER->value(0); sldrOUTER->redraw();
+	}
 	if (progStatus.pbt_lock) {
 		progStatus.pbt_inner = progStatus.pbt_outer;
+		if (progStatus.pbt_inner == 0) {
+			sldrINNER->value(1);
+			sldrINNER->redraw();
+		}
 		sldrINNER->value(progStatus.pbt_inner);
 		sldrINNER->redraw();
 	}
@@ -3086,7 +3171,7 @@ void setOUTER()
 		return;
 	}
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "25");
 	selrig->set_pbt_outer(progStatus.pbt_outer);
 	selrig->get_pbt_outer();
 	if (progStatus.pbt_lock) {
@@ -3097,6 +3182,9 @@ void setOUTER()
 
 void setCLRPBT()
 {
+	if (selrig->name_ == rig_FLEX1500.name_)
+		return;
+
 	progStatus.pbt_inner = progStatus.pbt_outer = 0;
 
 	sldrOUTER->value(0);
@@ -3105,7 +3193,7 @@ void setCLRPBT()
 	sldrINNER->value(0);
 	sldrINNER->redraw();
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "26");
 	selrig->set_pbt_outer(progStatus.pbt_outer);
 	selrig->set_pbt_inner(progStatus.pbt_inner);
 }
@@ -3122,6 +3210,7 @@ void digi_sel_on_off()
 void set_ic7610_digi_sel_on_off(void *)
 {
 	ic7610digi_sel_on_off->value(progStatus.digi_sel_on_off);
+	ic7610digi_sel_on_off->redraw();
 }
 
 void digi_sel_val()
@@ -3132,6 +3221,7 @@ void digi_sel_val()
 void set_ic7610_digi_sel_val(void *)
 {
 	ic7610_digi_sel_val->value(progStatus.digi_sel_val);
+	ic7610_digi_sel_val->redraw();
 }
 
 void dual_watch()
@@ -3141,6 +3231,8 @@ void dual_watch()
 
 void set_ic7610_dual_watch(void *)
 {
+	ic7610dual_watch->value(progStatus.dual_watch);
+	ic7610dual_watch->redraw();
 }
 
 void index_att()
@@ -3169,12 +3261,16 @@ void setVolume() // UI call
 	int set;
 	if (spnrVOLUME) set = spnrVOLUME->value();
 	else set = sldrVOLUME->value();
-	progStatus.volume = set;
+	if (xcvr_name == rig_K4.name_) {
+		if (selrig->isOnA()) progStatus.volume_A = set;
+		else progStatus.volume_B = set;
+	} else
+		progStatus.volume = set;
 
 	if (btnVol->value() == 0) return;
 
-	guard_lock serial_lock(&mutex_serial);
-	selrig->set_volume_control(progStatus.volume);
+	guard_lock serial_lock(&mutex_serial, "27");
+	selrig->set_volume_control(set);
 }
 
 void setVolumeControl(void* d) // called by xml_server
@@ -3186,7 +3282,7 @@ void setVolumeControl(void* d) // called by xml_server
 
 void cbMute()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "28");
 	trace(1, "cbMute()");
 
 	int set = 0, get, cnt = 0;
@@ -3234,7 +3330,7 @@ void setMicGain()
 
 	progStatus.mic_gain = set;
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "29");
 	selrig->set_mic_gain(set);
 }
 
@@ -3249,7 +3345,7 @@ static int img = -1;
 
 void set_power_controlImage(double pwr)
 {
-	if ((progStatus.pwr_scale == 8 && pwr <= 5.0) || (progStatus.pwr_scale == 0)) {
+	if ((progStatus.pwr_scale == 9 && pwr <= 5.0) || (progStatus.pwr_scale == 0)) {
 		if (img != 1) {
 			img = 1;
 			scalePower->image(image_p5);
@@ -3264,7 +3360,7 @@ void set_power_controlImage(double pwr)
 			sigbar_PWR->redraw();
 		}
 	}
-	else if ((progStatus.pwr_scale == 8 && pwr <= 10.0) || (progStatus.pwr_scale == 1)) {
+	else if ((progStatus.pwr_scale == 9 && pwr <= 10.0) || (progStatus.pwr_scale == 1)) {
 		if (img != 2) {
 			img = 2;
 			scalePower->image(image_p10);
@@ -3279,7 +3375,7 @@ void set_power_controlImage(double pwr)
 			sigbar_PWR->redraw();
 		}
 	}
-	else if ((progStatus.pwr_scale == 8 && pwr <= 15.0) || (progStatus.pwr_scale == 2)) {
+	else if ((progStatus.pwr_scale == 9 && pwr <= 15.0) || (progStatus.pwr_scale == 2)) {
 		if (img != 3) {
 			img = 3;
 			scalePower->image(image_p15);
@@ -3294,7 +3390,7 @@ void set_power_controlImage(double pwr)
 			sigbar_PWR->redraw();
 		}
 	}
-	else if ((progStatus.pwr_scale == 8 && pwr <= 20.0) || (progStatus.pwr_scale == 3)) {
+	else if ((progStatus.pwr_scale == 9 && pwr <= 20.0) || (progStatus.pwr_scale == 3)) {
 		if (img != 4) {
 			img = 4;
 			scalePower->image(image_p20);
@@ -3309,7 +3405,7 @@ void set_power_controlImage(double pwr)
 			sigbar_PWR->redraw();
 		}
 	}
-	else if ((progStatus.pwr_scale == 8 && pwr <= 25.0) || (progStatus.pwr_scale == 4)) {
+	else if ((progStatus.pwr_scale == 9 && pwr <= 25.0) || (progStatus.pwr_scale == 4)) {
 		if (img != 5) {
 			img = 5;
 			scalePower->image(image_p25);
@@ -3324,7 +3420,7 @@ void set_power_controlImage(double pwr)
 			sigbar_PWR->redraw();
 		}
 	}
-	else if ((progStatus.pwr_scale == 8 && pwr <= 50.0) || (progStatus.pwr_scale == 5)) {
+	else if ((progStatus.pwr_scale == 9 && pwr <= 50.0) || (progStatus.pwr_scale == 5)) {
 		if (img != 6) {
 			img = 6;
 			scalePower->image(image_p50);
@@ -3339,7 +3435,7 @@ void set_power_controlImage(double pwr)
 			sigbar_PWR->redraw();
 		}
 	}
-	else if ((progStatus.pwr_scale == 8 && pwr <= 100.0) || (progStatus.pwr_scale == 6)) {
+	else if ((progStatus.pwr_scale == 9 && pwr <= 100.0) || (progStatus.pwr_scale == 6)) {
 		if (img != 6) {
 			img = 6;
 			scalePower->image(image_p100);
@@ -3354,7 +3450,7 @@ void set_power_controlImage(double pwr)
 			sigbar_PWR->redraw();
 		}
 	}
-	else if ((progStatus.pwr_scale == 8 && pwr > 100.0) || (progStatus.pwr_scale == 7)) {
+	else if ((progStatus.pwr_scale == 9 && pwr > 100.0) || (progStatus.pwr_scale == 7)) {
 		if (img != 8) {
 			img = 8;
 			scalePower->image(image_p200);
@@ -3363,6 +3459,21 @@ void set_power_controlImage(double pwr)
 			scalePower->redraw();
 
 			mtr_PWR->image(image_p200);
+			mtr_PWR->redraw();
+			sigbar_PWR->maximum(200.0);
+			sigbar_PWR->minimum(0.0);
+			sigbar_PWR->redraw();
+		}
+	}
+	else if ((progStatus.pwr_scale == 9 && pwr > 100.0) || (progStatus.pwr_scale == 8)) {
+		if (img != 9) {
+			img = 9;
+			scalePower->image(image_p200log);
+			sldrFwdPwr->maximum(200.0);
+			sldrFwdPwr->minimum(0.0);
+			scalePower->redraw();
+
+			mtr_PWR->image(image_p200log);
 			mtr_PWR->redraw();
 			sigbar_PWR->maximum(200.0);
 			sigbar_PWR->minimum(0.0);
@@ -3403,7 +3514,7 @@ void execute_setPower()
 		if (sldrPOWER) sldrPOWER->value(set);
 	}
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "30");
 	selrig->set_power_control(set);
 	set_init_power_control();
 }
@@ -3424,14 +3535,14 @@ void setPower()
 
 void cbTune()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "31");
 	trace(1, "cbTune()");
 	selrig->tune_rig(2);
 }
 
 void cb_tune_on_off()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "32");
 	trace(1, "cb_tune_on_off()");
 	selrig->tune_rig(btn_tune_on_off->value());
 }
@@ -3458,7 +3569,7 @@ int chkptt()
 
 void doPTT(int on)
 {
-	guard_lock serlck(&mutex_serial);
+	guard_lock serlck(&mutex_serial, "33");
 
 //	int chk = chkptt();
 //	if (chk == on) return;
@@ -3466,7 +3577,6 @@ void doPTT(int on)
 	PTT = on;
 	rigPTT(on);
 	btnPTT->value(on);
-
 	MilliSleep(progStatus.serial_post_write_delay);
 	for (int n = 0; n < 100; n++) {
 		if (on == chkptt()) break;
@@ -3491,7 +3601,7 @@ void setSQUELCH()
 	if (spnrSQUELCH) set = spnrSQUELCH->value();
 
 	progStatus.squelch = set;
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "34");
 	selrig->set_squelch(set);
 }
 
@@ -3571,7 +3681,7 @@ void setAGC(void *)
 void cbAGC()
 {
 	if (!selrig->has_agc_control) return;
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "35");
 	trace(1, "cbAGC()");
 	progStatus.agc_level = selrig->incr_agc();
 	redrawAGC();
@@ -3595,7 +3705,7 @@ void setRFGAIN()
 
 	progStatus.rfgain = set;
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "36");
 	selrig->set_rf_gain(set);
 }
 
@@ -3608,16 +3718,55 @@ void setRFGAINControl(void* d)
 
 void updateIDD(void *)
 {
+	if (iddval <= 5.0) {
+		mtr_IDD->image(image_idd5);
+		sigbar_IDD->maximum(5);
+	} else if (iddval <= 25.0) {
+		mtr_IDD->image(image_idd25);
+		sigbar_IDD->maximum(25);
+	} else {
+		mtr_IDD->image(image_idd50);
+		sigbar_IDD->maximum(50);
+	}
+	mtr_IDD->redraw();
 	sigbar_IDD->value(iddval);
 	sigbar_IDD->redraw();
 
-	if (meter_image != IDD_IMAGE) return;
-	sldrRcvSignal->hide();
-	sldrSWR->hide();
-	sldrALC->hide();
-	sldrIDD->show();
-	sldrIDD->value(iddval);
-	sldrIDD->redraw();
+	if (meter_image == IDD_IMAGE) {
+		sldrRcvSignal->hide();
+		sldrSWR->hide();
+		sldrALC->hide();
+		btnALC_IDD_SWR->redraw_label();
+		btnALC_IDD_SWR->redraw();
+		sldrIDD->redraw();
+		sldrIDD->show();
+		if (iddval <= 5.0) {
+			btnALC_IDD_SWR->image(image_idd5);
+			sldrIDD->value(iddval);
+			sldrIDD->maximum(5);
+		} else if (iddval <= 25.0) {
+			btnALC_IDD_SWR->image(image_idd25);
+			sldrIDD->value(iddval);
+			sldrIDD->maximum(25);
+		} else {
+			btnALC_IDD_SWR->image(image_idd50);
+			sldrIDD->value(iddval);
+			sldrIDD->maximum(50);
+		}
+		sigbar_IDD->value(iddval);
+		sigbar_IDD->redraw();
+	}
+//	 else if (meter_image == SWR_IMAGE) {
+//		sldrRcvSignal->hide();
+//		sldrALC->hide();
+//		sldrIDD->hide();
+//		sldrSWR->show();
+//	} else {
+//		sldrRcvSignal->hide();
+//		sldrSWR->hide();
+//		sldrIDD->hide();
+//		sldrALC->show();
+//	}
 }
 
 void updateALC(void *)
@@ -3795,7 +3944,7 @@ void TRACED(setPTT, void *d)
 	size_t set = reinterpret_cast<size_t>(d);
 	size_t chk = 0;
 
-	guard_lock serlck(&mutex_serial);
+	guard_lock serlck(&mutex_serial, "37");
 	chk = chkptt();
 	rigPTT(set);
 	MilliSleep(50);
@@ -3846,7 +3995,7 @@ void synchronize( void *) {
 	}
 
 	if (strncmp(&sztm[6], "00", 2) == 0) {
-		guard_lock serial_lock(&mutex_serial);
+		guard_lock serial_lock(&mutex_serial, "38");
 		static char szdate[20];
 		strftime(szdate, sizeof(szdate), "%Y%m%d", tm_time);
 		selrig->sync_clock(sztm);
@@ -3884,7 +4033,7 @@ void TRACED(exit_commands)
 void TRACED(close_UI)
 
 	{
-		guard_lock serial_lock(&mutex_serial);
+		guard_lock serial_lock(&mutex_serial, "39");
 		trace(1, "close_UI()");
 		run_serial_thread = false;
 	}
@@ -3903,6 +4052,7 @@ void TRACED(close_UI)
 		dlgDisplayConfig,
 		dlgXcvrConfig,
 		dlgMemoryDialog,
+		dlgColorsDialog,
 		meters_dialog,
 		tracewindow,
 		cwio_keyer_dialog,
@@ -4014,7 +4164,7 @@ void cbALC_IDD_SWR()
 				meter_image = IDD_IMAGE;
 				sldrIDD->show();
 				{
-					guard_lock serial_lock(&mutex_serial);
+					guard_lock serial_lock(&mutex_serial, "40");
 					trace(1, "cbALC_IDD_SWR()  2");
 					selrig->select_idd();
 				}
@@ -4026,7 +4176,7 @@ void cbALC_IDD_SWR()
 				meter_image = SWR_IMAGE;
 				sldrSWR->show();
 				{
-					guard_lock serial_lock(&mutex_serial);
+					guard_lock serial_lock(&mutex_serial, "41");
 					trace(1, "cbALC_IDD_SWR()  2");
 					selrig->select_swr();
 				}
@@ -4035,11 +4185,16 @@ void cbALC_IDD_SWR()
 		case SWR_IMAGE:
 		default:
 			if (selrig->has_alc_control) {
-				btnALC_IDD_SWR->image(image_alc);
+                if (selrig->name_ == rig_PowerSDR.name_) {
+					btnALC_IDD_SWR->image(image_alc40db);
+                }
+                else {
+					btnALC_IDD_SWR->image(image_alc);
+                }
 				meter_image = ALC_IMAGE;
 				sldrALC->show();
 				{
-					guard_lock serial_lock(&mutex_serial);
+					guard_lock serial_lock(&mutex_serial, "42");
 					trace(1, "cbALC_IDD_SWR()  1");
 					selrig->select_alc();
 				}
@@ -4086,40 +4241,40 @@ void editAlphaTag()
 // that the main thread is actually changing the widget
 
 // noise reduction
-static std::string nr_label_;
-static bool nr_state_;
+static std::string nrlabel;
+static bool nrstate;
 
 void do_nr_label(void *)
 {
-	btnNR->value(nr_state_ ? 1 : 0);
-	btnNR->label(nr_label_.c_str());
+	btnNR->value(nrstate ? 1 : 0);
+	btnNR->label(nrlabel.c_str());
 	btnNR->redraw_label();
+	btnNR->redraw();
 }
 
-void nr_label(const char *l, int on)
+void noise_reduction_label(const char *l, int on)
 {
-	nr_label_ = l;
-	nr_state_ = on;
-	progStatus.noise_reduction = on;
+	nrlabel = l;
+	progStatus.noise_reduction = nrstate = on;
 	Fl::awake(do_nr_label);
 }
 
 // noise blanker
-static std::string nb_label_;
-static bool nb_state_;
+static std::string nblabel;
+static bool nbstate;
 
 void do_nb_label(void *)
 {
-	btnNOISE->value(nb_state_ ? 1 : 0);
-	btnNOISE->label(nb_label_.c_str());
+	btnNOISE->value(nbstate ? 1 : 0);
+	btnNOISE->label(nblabel.c_str());
 	btnNOISE->redraw_label();
+	btnNOISE->redraw();
 }
 
-void nb_label(const char * l, int on)
+void noise_blanker_label(const char * l, int on)
 {
-	nb_label_ = l;
-	nb_state_ = on;
-	progStatus.noise = on;
+	nblabel = l;
+	progStatus.noise = nbstate = on;
 	Fl::awake(do_nb_label);
 }
 
@@ -4130,6 +4285,7 @@ void do_bkin_label(void *)
 {
 	btnBreakIn->label(bkin_label_.c_str());
 	btnBreakIn->redraw_label();
+	btnBreakIn->redraw();
 }
 
 void break_in_label(const char *l)
@@ -4166,21 +4322,21 @@ void cbAuxPort()
 
 void cb_agc_level()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "43");
 	trace(1, "cb_agc_level()");
 	selrig->set_agc_level();
 }
 
 void cb_cw_wpm()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "44");
 	trace(1, "cb_cw_wpm()");
 	selrig->set_cw_wpm();
 }
 
 void cb_cw_vol()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "45");
 	trace(1, "cb_cw_vol()");
 	selrig->set_cw_vol();
 }
@@ -4188,7 +4344,7 @@ void cb_cw_vol()
 void cb_cw_spot()
 {
 	int ret;
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "46");
 	trace(1, "cb_cw_spot()");
 	ret = selrig->set_cw_spot();
 	if (!ret) btnSpot->value(0);
@@ -4196,7 +4352,7 @@ void cb_cw_spot()
 
 void cb_cw_spot_tone()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "47");
 	trace(1, "cb_cw_spot_tone()");
 	selrig->set_cw_spot_tone();
 }
@@ -4204,42 +4360,42 @@ void cb_cw_spot_tone()
 
 void cb_vox_gain()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "48");
 	trace(1, "cb_vox_gain()");
 	selrig->set_vox_gain();
 }
 
 void cb_vox_anti()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "49");
 	trace(1, "cb_vox_anti()");
 	selrig->set_vox_anti();
 }
 
 void cb_vox_hang()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "50");
 	trace(1, "cb_vox_hang()");
 	selrig->set_vox_hang();
 }
 
 void cb_vox_onoff()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "51");
 	trace(1, "cb_vox_onoff()");
 	selrig->set_vox_onoff();
 }
 
 void cb_vox_on_dataport()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "52");
 	trace(1, "cb_dataport()");
 	selrig->set_vox_on_dataport();
 }
 
 void cb_compression()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "53");
 	trace(1, "cb_compression");
 	selrig->set_compression(progStatus.compON, progStatus.compression);
 }
@@ -4247,7 +4403,7 @@ void cb_compression()
 void cb_auto_notch()
 {
 	progStatus.auto_notch = btnAutoNotch->value();
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "54");
 	trace(1, "cb_autonotch()");
 	selrig->set_auto_notch(progStatus.auto_notch);
 }
@@ -4258,7 +4414,7 @@ void cb_vfo_adj()
 		progStatus.vfo_adj = spnr_tt550_vfo_adj->value();
 	else
 		progStatus.vfo_adj = spnr_vfo_adj->value();
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "55");
 	trace(1, "cb_vfo_adj()");
 	selrig->setVfoAdj(progStatus.vfo_adj);
 }
@@ -4269,21 +4425,21 @@ void cb_line_out()
 
 void cb_bpf_center()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "56");
 	trace(1, "cb_bpf_center()");
 	selrig->set_if_shift(selrig->pbt);
 }
 
 void cb_special()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "57");
 	trace(1, "cb_special()");
 	selrig->set_special(btnSpecial->value());
 }
 
 void cbNoise()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "58");
 	trace(1, "cbNoise()");
 
 	int btn, get, cnt = 0;
@@ -4291,6 +4447,7 @@ void cbNoise()
 	btn = progStatus.noise = btnNOISE->value();
 
 	selrig->set_noise(btn);
+
 	MilliSleep(50);
 	get = selrig->get_noise();
 	while ((get != btn) && (cnt++ < 10)) {
@@ -4298,6 +4455,10 @@ void cbNoise()
 		get = selrig->get_noise();
 		Fl::awake();
 	}
+
+	vfo->noise = progStatus.noise;
+	vfo->nb_level = progStatus.nb_level;
+	update_noise( (void*)0 );
 }
 
 void cb_nb_level()
@@ -4314,26 +4475,19 @@ void cb_nb_level()
 		return;
 	}
 	set = sldr_nb_level->value();
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "59");
 	selrig->set_nb_level(set);
 }
 
 void cbNR()
 {
 	if (!selrig->has_noise_reduction_control) return;
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "60");
 	trace(1, "cbNR()");
 
 	int btn = 0, set = 0, get, cnt = 0;
-	if (sldrNR) {
-		set = sldrNR->value();
-		btn = btnNR->value();
-	}
-	if (spnrNR) {
-		set = spnrNR->value();
-		btn = btnNR->value();
-	}
-
+	btn = btnNR->value();
+	set = sldrNR ? sldrNR->value() : spnrNR->value();
 
 	if (xcvr_name == rig_TS2000.name_) {
 		if (btn != -1) { // pia
@@ -4362,6 +4516,7 @@ void cbNR()
 		MilliSleep(50);
 
 		get = selrig->get_noise_reduction();
+
 		while ((get != btn) && (cnt++ < 10)) {
 			MilliSleep(progStatus.serial_post_write_delay);
 			get = selrig->get_noise_reduction();
@@ -4419,7 +4574,7 @@ void setNR()
 		}
 	}
 
-	guard_lock lock(&mutex_serial);
+	guard_lock lock(&mutex_serial, "61");
 	selrig->set_noise_reduction_val(set);
 	selrig->set_noise_reduction(btn);
 
@@ -4427,42 +4582,42 @@ void setNR()
 
 void cb_spot()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "62");
 	trace(1, "cb_spot()");
 	selrig->set_cw_spot();
 }
 
 void cb_enable_keyer()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "63");
 	trace(1, "cb_enable_keyer()");
 	selrig->enable_keyer();
 }
 
 void cb_set_break_in()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "64");
 	trace(1, "cb_set_break_in()");
 	selrig->set_break_in();
 }
 
 void cb_cw_weight()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "65");
 	trace(1, "cb_cw_weight()");
 	selrig->set_cw_weight();
 }
 
 void cb_cw_qsk()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "66");
 	trace(1, "cb_cw_qsk()");
 	selrig->set_cw_qsk();
 }
 
 void cb_cw_delay()
 {
-	guard_lock serial_lock(&mutex_serial);
+	guard_lock serial_lock(&mutex_serial, "67");
 	trace(1, "cb_cw_delay()");
 	selrig->set_cw_delay();
 }
@@ -4666,7 +4821,7 @@ void updateCTCSS(int band)
 
 void cbBandSelect(int band)
 {
-	guard_lock gl_serial(&mutex_serial);
+	guard_lock gl_serial(&mutex_serial, "68");
 
 	if (xcvr_name == rig_FT857D.name_ || xcvr_name == rig_FT897D.name_ ) {
 		if (Fl::event_button() == FL_LEFT_MOUSE) {
@@ -4714,7 +4869,7 @@ void cbBandSelect(int band)
 	}
 // local display freqmdbw
 	if (selrig->has_mode_control) {
-		setModeControl(NULL);
+		set_Mode_BW_control(NULL);
 	}
 	if (selrig->has_bandwidth_control) {
 		set_bandwidth_control();
@@ -4756,3 +4911,21 @@ void enable_yaesu_bandselect(int btn_num, bool enable)
 }
 
 
+float interpolate(float raw, const std::vector< std::vector< float > > & table) {
+    if (table.empty() || table[0].size() != 2) return 0; // Error value
+
+    // Handle cases where raw is outside the range of the table
+    if (raw <= table.front()[0]) return table.front()[1];
+    if (raw >= table.back()[0]) return table.back()[1];
+
+    // Find the appropriate segment in the table
+    for (size_t i = 0; i < table.size() - 1; ++i) {
+        if (raw >= table[i][0] && raw <= table[i + 1][0]) {
+            // Linear interpolation
+            float slope = (table[i + 1][1] - table[i][1]) / (table[i + 1][0] - table[i][0]);
+            return table[i][1] + slope * (raw - table[i][0]);
+        }
+    }
+
+    return 0; // Error value
+}

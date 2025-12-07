@@ -77,6 +77,9 @@ public:
 	virtual int  get_swr();
 	virtual int  get_alc();
 	virtual int  get_power_out();
+	virtual double  get_voltmeter();
+	virtual double  get_idd();
+
 	virtual double get_power_control();
 	virtual void set_power_control(double val);
 	virtual void get_pc_min_max_step(double &min, double &max, double &step) {
@@ -95,9 +98,6 @@ public:
 	virtual int  next_preamp();
 	virtual void set_preamp(int val);
 	virtual int  get_preamp();
-
-	const char * ATT_label();
-	const char * PRE_label();
 
 	virtual void set_if_shift(int val);
 	virtual bool get_if_shift(int &val);

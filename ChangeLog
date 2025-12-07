@@ -1,6 +1,285 @@
-2023-05-15  dave-w1hkj  <w1hkj@bellsouth.net>
+2025-10-05  dave-w1hkj  <w1hkj25@gmail.com>
 
-	2365f15e: Version 2.0.0   * Update release
+	a26ce8a6: Version 2.0.09
+	888514f6: Reject xmlrpc mode change
+	7be04136: Windows small UI
+	461deace: gcc warnings
+	2d9aa65c: Version 2.0.8
+
+2025-07-02  for KT6D  <w1hkj@bellsouth.net>
+
+	73b7ff84: gcc 15 initialization
+
+2025-06-19  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	fdc3debb: nanosleep redefinition
+	69516ea6: Service Request Processing
+	1e6b014f: Version 2.0.07
+
+2025-06-12  Arkadiusz Miśkiewicz  <arekm@maven.pl>
+
+	f57e1e4a: IC-7760
+
+2025-06-11  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	33d19309: Version 2.0.06
+	19c65653: Pref file fix
+
+2025-05-01  Kenji Rikitake JJ1BDX / N6BDX  <jj1bdx@gmail.com>
+
+	2566fb15: ic705 wfm
+
+2025-04-06  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	6191ba6b: TS870S header file
+	165bb7ae: Change .com to .org
+	23ca9d3f: QMX+ digital naming
+	7d56e511: GPIO
+	2031203e: FT-991/A power out
+	9c369982: FT2000 power control
+	f8efea91: IC 7600/7610/9700 time functions
+	781335ee: TT550 debug
+
+2024-11-27  Dan  <notifications@github.com>
+
+	9693bc6d: IC7000
+
+2024-11-25  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	d1ac9251: FTdx101D
+	71f92da2: Send Command
+	6be9dfc4: FT2000 rfgain
+	24342480: FLTK 1.4.0
+
+2024-11-01  Philip Rose  <gm3zza@groups.io>
+
+	542b1076: dave-w1hkj <w1hkj@bellsouth.net>
+
+2024-11-01  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	2bc72392: IDD scales
+
+2024-09-25  Steve KB5AW  <srs@umich.edu>
+
+	1bf78b34: FT-890 update
+
+2024-08-16  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	27ecfee5: K4 controls
+	95cd0069: zsec_t
+	b82c59f8: IC7300 labels
+	75b15847: serial i/o
+
+2024-06-23  Michael Black  <mdblack98@yahoo.com>
+
+	0e7950e8: rig_io multiple string test
+
+2024-06-03  Filip Stanic YU3FMS  <filip@yu3fms.rs>
+
+	c3fc03e9: TS590 alc/swr
+
+2024-06-03  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	d4e14a92: Restore memory sort
+	8e369fa6: echo
+	565b8868: code cleanup
+	4bda3f4c: trace bug fix
+	5e045cc4: RTS/DTR PTT
+	6a5218ec: echo auto detect
+	9aefef09: remove flfnc_common
+	56cf1953: UI configuration
+	baf4a059: autoreconf update
+	52ea69c3: Warnings
+
+2024-05-13  Michael Black  <mdblack98@yahoo.com>
+
+	7bf82756: Icom Send Cmd failure
+
+2024-05-10  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	768b7fc3: G90 read smeter
+	d6fa87fa: ic7610 PBT
+	9004b285: TCP-IP read response
+	e16ef098: fdm duo
+	040e2b1f: Mode fast set/get
+
+2024-04-20  Michael Black  <mdblack98@yahoo.com>
+
+	e4842373: 991/A auto start
+
+2024-04-19  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	51a9e8d1: FT890 status
+	383dad47: Auto Notch Label
+	50c9c280: ts570 ptt
+
+2024-04-12  Michael Black  <mdblack98@yahoo.com>
+
+	b328fdb0: Cannot connect logic
+
+2024-04-08  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	03ecfa0f: Serial readbuffer
+	03979006: XML label access
+
+2024-04-06  Michael Black  <mdblack98@yahoo.com>
+
+	242e9474: TS890
+
+2024-04-05  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	03121c24: BW fast set/get
+	f8711222: UI update
+	07da7833: xml-tcp-serial
+
+2024-03-30  Black Michael  <mdblack98@yahoo.com>
+
+	e7054a4f: Win32 com port search
+
+2024-03-30  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	37297e5a: Icom transceivers mode change
+
+2024-03-29  Black Michael  <mdblack98@yahoo.com>
+
+	c4055ef7: Win32 zusec overflow
+
+2024-03-29  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	1b827f2a: QMX
+	1a081538: FT991A
+	75483df9: IC7610 continued
+	6f482945: UI tab color
+	3e111186: Xml binary client
+	c0eb8b49: Yaesu Auto ON/OFF
+	f8fdb9e3: FT747GX
+
+2024-03-08  Michael Black  <mdblack98@yahoo.com>
+
+	76bc548c: tcpip update
+
+2024-03-03  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	e6ab3bae: TCPIP connection
+
+2024-02-19  David Freese W1HKJ  <w1hkj@bellsouth.net>
+
+	e08d5ae2: Yaesu Xcvr RFgain/squelch
+
+2024-02-07  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	a55e153c: Yaesu binary
+	278c175c: FT747 check
+	ddc6281b: IC7610
+	27e7864f: LISTSIZE
+	9ff3bc67: font browser
+
+2024-01-06  Thomas Beierlein  <notifications@github.com>
+
+	1377f283: Geentoo Linux
+
+2024-01-06  Dominik DB1RUF  <db1ruf@darc.de>
+
+	9d3d9b11: TMD710 update
+
+2024-01-05  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	74c3abbb: meterpair structure
+	5f84309e: memory sort
+	6425c41b: Version 2.0.05
+	fb72498d: MinGW compile warning
+	e2ce0334: FT 891/991/991A
+	afb6943c: TMD710
+	35a47a1e: vector interpolator
+
+2023-12-16  Philip Rose GM3ZZA  <gm3zza@btinternet.com>
+
+	af9b8bd5: IC705
+
+2023-12-16  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	b323c9ba: qmx14
+	8b6b0d8f: mingw64 warnings
+
+2023-12-08  Michael Black  <mdblack98@yahoo.com>
+
+	bc7eba83: XMLrpc get_swr
+
+2023-12-05  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	b6919ea4: Documentation Overhaul
+	5f4894e8: K4 update
+	3cd14cb8: Value Wheel Slider
+	208f4f1e: xml client fix
+	64f1b867: FT710 bug fix
+	0d8ca1b3: xml trace
+	b533a9e4: Test mode
+	add2a5e1: UI cosmetics
+
+2023-11-10  Michael Black  <mdblack98@yahoo.com>
+
+	39aee6d1: gcc 13 mingw fixes
+
+2023-11-10  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	b8d35aa9: SWR xmlrpc
+
+2023-10-28  db VA3DB  <db@db.net>
+
+	3aed89e1: FreeBSD fixes
+
+2023-10-17  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	722c1e8e: FLTK 1.4.x / gcc 12
+	f9ec542e: Serial Port ID
+	9404a761: Version 2.0.04
+	ff9c111b: FLEX-1500
+	097c396c: serial-i/o
+	37324503: rigbase
+	070fa476: Serial trace
+	25e61de9: PowerSDR
+	2d641226: Fix Warnings
+	5b2d69e7: IC7300
+	6101988b: Serial read
+	de861af4: Code cleanup
+	fb9ddb2a: FT991
+	517d0aa4: IC7851
+	2657970e: PowerSDR
+	2b5a9bde: Icom Echo
+	02501d69: Version 2.0.03
+	9e1797b7: SmartSDR
+
+2023-07-28  Black Michael  <mdblack98@yahoo.com>
+
+	b6b09633: ALC image
+
+2023-07-27  dave-w1hkj  <w1hkj@bellsouth.net>
+
+	f0f216b7: FTdx10 metering
+	19b93172: IC9700
+	3907800f: xmlrpc_rig
+	72a5a4ba: Version 2.0.02
+	972d38a1: ic735 bw
+	0cc40653: KX2
+	1b3cef6e: ui controls
+	085a13da: flex 1500
+	be06a1a9: rigs array
+	3d78e4bc: QMX
+	f9a83621: xmlrpc alert
+	b92e1973: FTdx3000/9000
+	02a5de9c: FT991A agc
+	38ab95ef: sdr2 select
+	97cb3b83: tci interface
+	ea4735f6: Version 2.0.01
+	a397e321: DSP-L/DSP-H bws
+	019f3e5e: K3, KX3, K4 controls
+	3d35f1e2: QDX has bandwidth
+	2697ed45: TS990 meters
+	115e86f8: xmlrpc get bandwidth
+	78fda2f2: rigbase vectors
+	beb36670: fltk.1.4 mods
+	c2e2d715: Missing FT987D
+	915d98c5: Version 2.0.0   * Update release
 	18c37870: xml command button
 	badde39a: button colors
 	ad188cff: string vectors

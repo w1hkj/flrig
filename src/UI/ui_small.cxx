@@ -34,6 +34,7 @@ Fl_Menu_Item menu_small_menu[] = {
  {_("Other"), 0, (Fl_Callback*)cb_mnuOTHER, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
  {_("TMATE-2"), 0, (Fl_Callback*)cb_mnuTMATE2, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
  {_("Server"), 0, (Fl_Callback*)cb_mnuSERVER, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
+ {_("Client"), 0, (Fl_Callback*)cb_mnuCLIENT, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
  {_("Polling"), 0, (Fl_Callback*)cb_Polling, 0, 128, FL_NORMAL_LABEL, 0, 14, 0},
  {_("Commands"), 0, (Fl_Callback*)cb_mnuCommands, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
  {_("Send command"), 0, (Fl_Callback*)cb_Send, 0, 128, FL_NORMAL_LABEL, 0, 14, 0},
@@ -48,7 +49,13 @@ Fl_Menu_Item menu_small_menu[] = {
  {_("Embed tabs"), 0, (Fl_Callback*)cb_mnu_embed_tabs, 0, 130, FL_NORMAL_LABEL, 0, 14, 0},
  {_("Tooltips"), 0,  (Fl_Callback*)cb_mnuTooltips, 0, 130, FL_NORMAL_LABEL, 0, 14, 0},
  {_("Voltmeter"), 0, (Fl_Callback*)cb_mnuVoltmeter, 0, 130, FL_NORMAL_LABEL, 0, 14, 0},
- {_("User Interface"), 0,  (Fl_Callback*)cb_mnuColorConfig, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
+ {_("Configuration"), 0, 0, 0, 64, FL_NORMAL_LABEL, 0, 14, 0},
+ {_("User Interface"), 0,  (Fl_Callback*)cb_mnuUIConfig, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
+ {_("Controls Colors"), 0,  (Fl_Callback*)cb_mnuColorConfig, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
+ {_("Save prefs"), 0, (Fl_Callback*)cb_save_prefs, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
+ {_("Save As prefs"), 0, (Fl_Callback*)cb_save_as_prefs, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
+ {_("Load prefs"), 0, (Fl_Callback*)cb_load_prefs, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
+ {0,0,0,0,0,0,0,0,0},
  {0,0,0,0,0,0,0,0,0},
  {0,0,0,0,0,0,0,0,0},
  {_("&Memory"), 0, 0, 0, 64, FL_NORMAL_LABEL, 0, 14, 0},
@@ -148,7 +155,7 @@ Fl_Group *small_main_group(int X, int Y, int W, int H)
 	sldrSQUELCH->labelcolor(FL_FOREGROUND_COLOR);
 	sldrSQUELCH->maximum(100);
 	sldrSQUELCH->step(1);
-	sldrSQUELCH->value(15);
+	sldrSQUELCH->value(progStatus.squelch);
 	sldrSQUELCH->textsize(12);
 	sldrSQUELCH->callback((Fl_Callback*)cb_sldrSQUELCH);
 	sldrSQUELCH->align(Fl_Align(FL_ALIGN_LEFT));
@@ -317,6 +324,8 @@ Fl_Group *small_main_group(int X, int Y, int W, int H)
 	btnPOWER = new Fl_Light_Button(2, 305, 50, 18, _("Pwr"));
 	btnPOWER->tooltip(_("Enable/Disable Power adjuster"));
 	btnPOWER->value(1);
+	btnPOWER->down_box(FL_THIN_DOWN_BOX);
+	btnPOWER->labelsize(12);
 	btnPOWER-> callback((Fl_Callback*) cb_btnPOWER);
 
 	sldrPOWER = new Fl_Wheel_Value_Slider(54, 305, 156, 18, "");
@@ -409,7 +418,7 @@ CTRL  click: FreqB -> FreqA\
 	btnCENTER->tooltip(_("Center/Wid"));
 	btnCENTER->hide();
 
-	opBW = new Fl_ComboBox(212, 84, 105, 18, _("Bandwidth"));
+	opBW = new Fl_ComboBox(212, 84, 105, 18, "");
 	opBW->tooltip(_("Select Transceiver Bandwidth"));
 	opBW->box(FL_NO_BOX);
 	opBW->color(FL_BACKGROUND2_COLOR);
@@ -423,6 +432,38 @@ CTRL  click: FreqB -> FreqA\
 	opBW->when(FL_WHEN_RELEASE);
 	opBW->readonly();
 	opBW->end();
+
+	opBW_A = new Fl_ComboBox(212, 84, 86, 18, "");
+	opBW_A->tooltip("BW vfoA");
+	opBW_A->box(FL_NO_BOX);
+	opBW_A->color(FL_BACKGROUND2_COLOR);
+	opBW_A->selection_color(FL_BACKGROUND_COLOR);
+	opBW_A->labeltype(FL_NORMAL_LABEL);
+	opBW_A->labelfont(0);
+	opBW_A->labelsize(12);
+	opBW_A->labelcolor(FL_FOREGROUND_COLOR);
+	opBW_A->callback((Fl_Callback*)cb_opBW);
+	opBW_A->align(Fl_Align(FL_ALIGN_CENTER|FL_ALIGN_INSIDE));
+	opBW_A->when(FL_WHEN_RELEASE);
+	opBW_A->readonly();
+	opBW_A->hide();
+	opBW_A->end();
+
+	opBW_B = new Fl_ComboBox(212, 84, 86, 18, "");
+	opBW_B->tooltip("BW vfoB");
+	opBW_B->box(FL_NO_BOX);
+	opBW_B->color(FL_BACKGROUND2_COLOR);
+	opBW_B->selection_color(FL_BACKGROUND_COLOR);
+	opBW_B->labeltype(FL_NORMAL_LABEL);
+	opBW_B->labelfont(0);
+	opBW_B->labelsize(12);
+	opBW_B->labelcolor(FL_FOREGROUND_COLOR);
+	opBW_B->callback((Fl_Callback*)cb_opBW);
+	opBW_B->align(Fl_Align(FL_ALIGN_CENTER|FL_ALIGN_INSIDE));
+	opBW_B->when(FL_WHEN_RELEASE);
+	opBW_B->readonly();
+	opBW_B->hide();
+	opBW_B->end();
 
 	opCENTER = new Fl_ComboBox(231, 84, 86, 18, "");
 	opCENTER->tooltip(_("Center Frequency"));
@@ -499,24 +540,6 @@ CTRL  click: FreqB -> FreqA\
 	opFilterOuter->tooltip("Outer cutoff");
 	opFilterOuter->hide();
 
-	opBW_A = new Fl_Counter(231, 84, 86, 18, "");
-	opBW_A->minimum(50);
-	opBW_A->maximum(4000);
-	opBW_A->step(10);
-	opBW_A->lstep(100);
-	opBW_A->align(Fl_Align(FL_ALIGN_INSIDE));
-	opBW_A->tooltip("BW vfoA");
-	opBW_A->hide();
-
-	opBW_B = new Fl_Counter(231, 84, 86, 18, "");
-	opBW_B->minimum(50);
-	opBW_B->maximum(4000);
-	opBW_B->step(10);
-	opBW_B->lstep(100);
-	opBW_B->align(Fl_Align(FL_ALIGN_INSIDE));
-	opBW_B->tooltip("BW vfoB");
-	opBW_B->hide();
-
 	opMODE = new Fl_ComboBox(318, 84, 105, 18, _("Mode"));
 	opMODE->tooltip(_("Select transceiver operating mode"));
 	opMODE->box(FL_NO_BOX);
@@ -574,12 +597,16 @@ CTRL  click: FreqB -> FreqA\
 
 	btn_tune_on_off = new Fl_Light_Button(294, 325, 20, 18, "");
 	btn_tune_on_off->tooltip("Tuner On/Off");
+	btn_tune_on_off->down_box(FL_THIN_DOWN_BOX);
+	btn_tune_on_off->labelsize(12);
 	btn_tune_on_off->callback((Fl_Callback*)cb_btn_tune_on_off);
 
 	btnTune = new Fl_Button(
 		btn_tune_on_off->x() + btn_tune_on_off->w(),
 		btn_tune_on_off->y(), 40, 18, _("Tune"));
 	btnTune->tooltip(_("Manual Tune"));
+	btnTune->down_box(FL_THIN_DOWN_BOX);
+	btnTune->labelsize(12);
 	btnTune->callback((Fl_Callback*)cb_btnTune);
 
 	btnPTT = new Fl_Light_Button(
@@ -587,6 +614,8 @@ CTRL  click: FreqB -> FreqA\
 		btnTune->y(), 60, 18, _("PTT"));
 //	362, 325, 60, 18, _("PTT"));
 	btnPTT->tooltip(_("Xmt On/Off"));
+	btnPTT->down_box(FL_THIN_DOWN_BOX);
+	btnPTT->labelsize(12);
 	btnPTT->callback((Fl_Callback*)cb_btnPTT);
 
 	sm_grp1 = new Fl_Group(1, 62, 210, 60);
@@ -720,8 +749,6 @@ CTRL  click: FreqB -> FreqA\
 	return g;
 }
 
-static Fl_Box *filler = (Fl_Box *)0;
-
 Fl_Double_Window *tabs_window()
 {
 	int gph = 70 + 22;
@@ -771,7 +798,7 @@ Fl_Double_Window *tabs_window()
 			spnr_tt550_cw_qsk = new Hspinner(
 				spnr_tt550_cw_weight->x() +
 				spnr_tt550_cw_weight->w() + 2, 40,
-				70, 22, _("Delay"));
+				70, 22, _("delay"));
 			spnr_tt550_cw_qsk->tooltip(_("QSK delay (msec)"));
 			spnr_tt550_cw_qsk->type(1);
 			spnr_tt550_cw_qsk->minimum(0);
@@ -849,7 +876,7 @@ Fl_Double_Window *tabs_window()
 			spnr_tt550_vox_hang = new Hspinner(
 				spnr_tt550_anti_vox->x() +
 				spnr_tt550_anti_vox->w() + 4, 40,
-				70, 22, _("hang"));
+				70, 22, _("delay"));
 			spnr_tt550_vox_hang->type(1);
 			spnr_tt550_vox_hang->minimum(0);
 			spnr_tt550_vox_hang->maximum(100);
@@ -1421,8 +1448,8 @@ Fl_Double_Window *tabs_window()
 			genericCW->hide();
 
 			spnr_cw_wpm = new Hspinner(
-				4, 40,
-				85, 22, _("wpm"), 18);
+				4, 32,
+				85, 20, _("wpm"), 15);
 			spnr_cw_wpm->type(1);
 			spnr_cw_wpm->minimum(5);
 			spnr_cw_wpm->maximum(80);
@@ -1434,8 +1461,8 @@ Fl_Double_Window *tabs_window()
 			spnr_cw_wpm->tooltip(_("CW words per minute"));
 
 			spnr_cw_weight = new Hspinner(
-				spnr_cw_wpm->x() + spnr_cw_wpm->w() + 4, 40,
-				85, 22, _("Weight"), 18);
+				spnr_cw_wpm->x() + spnr_cw_wpm->w() + 4, 32,
+				85, 20, _("Weight"), 16);
 			spnr_cw_weight->type(1);
 			spnr_cw_weight->minimum(2.5);
 			spnr_cw_weight->maximum(4.5);
@@ -1448,8 +1475,8 @@ Fl_Double_Window *tabs_window()
 			spnr_cw_weight->tooltip(_("CW weight"));
 
 			spnr_cw_spot_tone= new Hspinner(
-				spnr_cw_weight->w() + spnr_cw_weight->x() + 4, 40,
-				85, 22, _("Spot tone"), 18);
+				spnr_cw_weight->w() + spnr_cw_weight->x() + 4, 32,
+				85, 20, _("Spot tone"), 16);
 			spnr_cw_spot_tone->tooltip(_("Spot volume"));
 			spnr_cw_spot_tone->type(1);
 			spnr_cw_spot_tone->minimum(50);
@@ -1461,15 +1488,29 @@ Fl_Double_Window *tabs_window()
 			spnr_cw_spot_tone->labelsize(12);
 			spnr_cw_spot_tone->align(FL_ALIGN_BOTTOM | FL_ALIGN_CENTER);
 
+			spnr_cw_vol= new Hspinner(
+				spnr_cw_spot_tone->w() + spnr_cw_spot_tone->x() + 4, 32,
+				85, 20, _("CW vol"), 18);
+			spnr_cw_vol->tooltip(_("CW volume"));
+			spnr_cw_vol->type(1);
+			spnr_cw_vol->minimum(0);
+			spnr_cw_vol->maximum(100);
+			spnr_cw_vol->step(1);
+			spnr_cw_vol->value(50);
+			spnr_cw_vol->callback((Fl_Callback*)cb_spnr_cw_vol);
+			spnr_cw_vol->value(progStatus.cw_vol);
+			spnr_cw_vol->labelsize(12);
+			spnr_cw_vol->align(FL_ALIGN_BOTTOM | FL_ALIGN_CENTER);
+
 			btnSpot = new Fl_Light_Button(
-				spnr_cw_spot_tone->x() + spnr_cw_spot_tone->w() + 4, 36,
-				60, 22, _("Spot"));
+				spnr_cw_vol->x() + spnr_cw_vol->w() + 4, 32,
+				50, 20, _("Spot"));
 			btnSpot->tooltip(_("Spot tone on/off"));
 			btnSpot->callback((Fl_Callback*)cb_btnSpot);
 			btnSpot->value(progStatus.cw_spot);
 
 			btn_enable_keyer = new Fl_Check_Button(
-				btnSpot->x(), 62, 60, 15, _("Keyer"));
+				btnSpot->x(), 56, 60, 15, _("Keyer"));
 			btn_enable_keyer->tooltip(_("Enable internal keyer"));
 			btn_enable_keyer->down_box(FL_DOWN_BOX);
 			btn_enable_keyer->callback((Fl_Callback*)cb_btn_enable_keyer);
@@ -1546,12 +1587,12 @@ Fl_Double_Window *tabs_window()
 
 			spnr_vox_hang = new Hspinner(
 				spnr_anti_vox->x() + spnr_anti_vox->w() + 10, 40,
-				80, 22, _("hang"), 18);
+				80, 22, _("delay"), 18);
 			spnr_vox_hang->type(1);
 			spnr_vox_hang->minimum(0);
 			spnr_vox_hang->maximum(100);
 			spnr_vox_hang->step(1);
-			spnr_vox_hang->tooltip(_("VOX hang time"));
+			spnr_vox_hang->tooltip(_("VOX delay time"));
 			spnr_vox_hang->callback((Fl_Callback*)cb_spnr_vox_hang);
 			spnr_vox_hang->value(progStatus.vox_hang);
 			spnr_vox_hang->align(FL_ALIGN_CENTER | FL_ALIGN_BOTTOM);
@@ -1793,7 +1834,7 @@ Fl_Double_Window *tabs_window()
 
 		genericUser_3->end();
 }
-		tab7610 = new Fl_Group(0, 24, small_mainW, gph - 24, _("IC7610"));
+		tab7610 = new Fl_Group(0, 24, small_mainW, gph - 24, _("7610/7760"));
 {
 			ic7610digi_sel_on_off = new Fl_Light_Button(5, tab7610->y() + 10, 70, 22, "Digi-Sel");
 			ic7610digi_sel_on_off->value(progStatus.digi_sel_on_off);
@@ -1916,10 +1957,11 @@ Fl_Double_Window *tabs_window()
 }
 
 Fl_Double_Window* Small_rig_window() {
+
 	Fl_Double_Window* w = new Fl_Double_Window(small_mainW, small_mainH, _("Flrig"));
 	w->align(Fl_Align(FL_ALIGN_CLIP|FL_ALIGN_INSIDE));
 
-	grp_menu = new Fl_Group(0,0,small_mainW,small_menuH);
+	grp_menu = new Fl_Group(0, 0, small_mainW, small_menuH);
 
 		small_menu = new Fl_Menu_Bar(0, 0, small_mainW - 64, small_menuH);
 		small_menu->textsize(12);
@@ -1955,10 +1997,10 @@ Fl_Double_Window* Small_rig_window() {
 			tcpip_box = new Fl_Group(small_mainW-62, 2, 60, 18);
 			tcpip_box->box(FL_FLAT_BOX);
 
-				tcpip_menu_box = new Fl_Box(small_mainH - 62, 3, 16, 16);
+				tcpip_menu_box = new Fl_Box(small_mainW - 62, 3, 16, 16);
 				tcpip_menu_box->box(FL_DIAMOND_BOX);
 				tcpip_menu_box->color(FL_GREEN);
-				Fl_Box *tcpip_menu_label = new Fl_Box(small_mainH - 62 + 18, 3, 64 - 22, 16, _("tcpip"));
+				Fl_Box *tcpip_menu_label = new Fl_Box(small_mainW - 62 + 18, 3, 64 - 22, 16, _("tcpip"));
 				tcpip_menu_label->box(FL_FLAT_BOX);
 				tcpip_menu_label->align(FL_ALIGN_CENTER);
 				tcpip_menu_label->tooltip(_("lit when connected to remote tcpip"));
@@ -1980,33 +2022,30 @@ Fl_Double_Window* Small_rig_window() {
 		0, small_menuH,
 		small_mainW, small_mainH - small_menuH);
 
-	grpInitializing = new Fl_Group(
-		0, 0, small_mainW, small_mainH);
+		grpInitializing = new Fl_Group(
+			0, 0,
+			small_mainW, small_mainH);
 
-		grpInitializing->box(FL_FLAT_BOX);
-		grpInitializing->color(FL_LIGHT2);
+			grpInitializing->box(FL_FLAT_BOX);
+			grpInitializing->color(FL_LIGHT2);
 
-		progress = new Fl_Progress(
-			small_mainW / 4, small_mainH / 2,
-			small_mainW / 2, 20, "Initializing");
-		progress->maximum(100);
-		progress->minimum(0);
-		progress->labelcolor(FL_DARK_RED);
-		progress->labelsize(12);
-		progress->align(Fl_Align(FL_ALIGN_TOP));
-		progress->selection_color(FL_GREEN);
-
-		filler = new Fl_Box(
-			0, small_mainH - 4,
-			small_mainW, 4);
-		filler->box(FL_FLAT_BOX);
-		filler->color(FL_GREEN);
+			progress = new Fl_Progress(
+				small_mainW / 4, (small_mainH -20) / 2,
+				small_mainW / 2, 20, "Initializing");
+			progress->maximum(100);
+			progress->minimum(0);
+			progress->labelcolor(FL_DARK_RED);
+			progress->labelsize(12);
+			progress->align(Fl_Align(FL_ALIGN_TOP));
+			progress->selection_color(FL_GREEN);
 
 		grpInitializing->end();
-	grpInitializing->resizable(filler);
+
+	main_group->end();
 
 	grpInitializing->show();
 
 	w->end();
+
 	return w;
 }

@@ -79,6 +79,7 @@
 #include "other/TMD710.h"
 #include "other/FLEX1500.h"
 #include "other/PowerSDR.h"
+#include "other/SmartSDR.h"
 #include "tentec/TT516.h"
 #include "tentec/DELTA-II.h"
 #include "tentec/TT538.h"
@@ -93,12 +94,13 @@
 #include "yaesu/FT710.h"
 #include "yaesu/FT736R.h"
 #include "yaesu/FT747.h"
+#include "yaesu/FT747GX.h"
+#include "yaesu/FT757GX2.h"
 #include "yaesu/FT767.h"
 #include "yaesu/FT817.h"
 #include "yaesu/FT817BB.h"
 #include "yaesu/FT818.h"
 #include "yaesu/FT847.h"
-#include "yaesu/FT757GX2.h"
 #include "yaesu/FT857D.h"
 #include "yaesu/FT890.h"
 #include "yaesu/FT891.h"
@@ -127,114 +129,120 @@
 #include "other/trusdx.h"
 #include "qrp_labs/QCXplus.h"
 #include "qrp_labs/QDX.h"
+#include "qrp_labs/QMX.h"
 
 extern rigbase			rig_null;		// 0
 extern RIG_FDMDUO		rig_FDMDUO;		// 1
 extern RIG_FT100D		rig_FT100D;		// 2
 extern RIG_FT450		rig_FT450;		// 3
 extern RIG_FT450D		rig_FT450D;		// 4
-extern RIG_FT747		rig_FT747;		// 5
+extern RIG_FT710		rig_FT710;		// 5
 extern RIG_FT736R		rig_FT736R;		// 6
-extern RIG_FT757GX2		rig_FT757GX2;	// 7
-extern RIG_FT767		rig_FT767;		// 8
-extern RIG_FT817		rig_FT817;		// 9
-extern RIG_FT817BB		rig_FT817BB;	// 10
-extern RIG_FT818ND		rig_FT818ND;	// 11
-extern RIG_FT847		rig_FT847;		// 12
-extern RIG_FT857D		rig_FT857D;		// 13
-extern RIG_FT890		rig_FT890;		// 14
-extern RIG_FT891		rig_FT891;		// 15
-extern RIG_FT897D		rig_FT897D;		// 16
-extern RIG_FT900		rig_FT900;		// 17
-extern RIG_FT920		rig_FT920;		// 18
-extern RIG_FT950		rig_FT950;		// 18
-extern RIG_FT990		rig_FT990;		// 20
-extern RIG_FT990A		rig_FT990A;		// 21
-extern RIG_FT991		rig_FT991;		// 22
-extern RIG_FT991A		rig_FT991A;		// 23
-extern RIG_FT1000		rig_FT1000;		// 24
-extern RIG_FT1000MP     rig_FT1000MP;	// 25
-extern RIG_FT1000MP_A	Rig_FT1000MP_A;	// 26
-extern RIG_FT2000		rig_FT2000;		// 27
-extern RIG_FTdx10		rig_FTdx10;		// 28
-extern RIG_FTdx101D		rig_FTdx101D;	// 29
-extern RIG_FTdx101MP	rig_FTdx101MP;	// 20
-extern RIG_FTdx1200		rig_FTdx1200;	// 31
-extern RIG_FTdx3000		rig_FTdx3000;	// 32
-extern RIG_FT5000		rig_FT5000;		// 33
-extern RIG_FTdx9000		rig_FTdx9000;	// 34
-extern RIG_IC703		rig_IC703;		// 35
-extern RIG_IC705		rig_IC705;		// 36
-extern RIG_IC706MKIIG	rig_IC706MKIIG;	// 37
-extern RIG_IC718		rig_IC718;		// 38
-extern RIG_IC728		rig_IC728;		// 39
-extern RIG_IC735		rig_IC735;		// 30
-extern RIG_IC746		rig_IC746;		// 41
-extern RIG_IC746PRO     rig_IC746PRO;	// 42
-extern RIG_IC751		rig_IC751;		// 43
-extern RIG_IC756		rig_IC756;		// 44
-extern RIG_IC756PRO     rig_IC756PRO;	// 45
-extern RIG_IC756PRO2	rig_IC756PRO2;	// 46
-extern RIG_IC756PRO3	rig_IC756PRO3;	// 47
-extern RIG_IC7000		rig_IC7000;		// 48
-extern RIG_IC7100		rig_IC7100;		// 49
-extern RIG_IC7200		rig_IC7200;		// 50
-extern RIG_IC7300		rig_IC7300;		// 51
-extern RIG_IC7410		rig_IC7410;		// 52
-extern RIG_IC7600		rig_IC7600;		// 53
-extern RIG_IC7610		rig_IC7610;		// 54
-extern RIG_IC7700		rig_IC7700;		// 55
-extern RIG_IC7800		rig_IC7800;		// 56
-extern RIG_IC7851		rig_IC7851;		// 57
-extern RIG_IC9100		rig_IC9100;		// 58
-extern RIG_IC9700		rig_IC9700;		// 59
-extern RIG_IC910H		rig_IC910H;		// 60
-extern RIG_ICF8101		rig_ICF8101;	// 61
-extern RIG_ICR71		rig_ICR71;		// 62
-extern RIG_K2			rig_K2;			// 63
-extern RIG_K3			rig_K3;			// 64
-extern RIG_KX3			rig_KX3;		// 65
-extern RIG_K4			rig_K4;			// 66
-extern RIG_PCR1000		rig_PCR1000;	// 67
-extern RIG_RAY152		rig_RAY152;		// 68
-extern RIG_TMD710		rig_TMD710;		// 69
-extern RIG_TS440		rig_TS440;		// 70
-extern RIG_TS140		rig_TS140;		// 71
-extern RIG_TS450S		rig_TS450S;		// 72
-extern RIG_TS480HX		rig_TS480HX;	// 73
-extern RIG_TS480SAT	    rig_TS480SAT;	// 74
-extern RIG_TS570		rig_TS570;		// 75
-extern RIG_TS590S		rig_TS590S;		// 76
-extern RIG_TS590SG		rig_TS590SG;	// 77
-extern RIG_TS790		rig_TS790;		// 78
-extern RIG_TS850		rig_TS850;		// 79
-extern RIG_TS870S		rig_TS870S;		// 80
-extern RIG_TS890S		rig_TS890S;		// 81
-extern RIG_TS940S		rig_TS940S;		// 82
-extern RIG_TS950		rig_TS950;		// 83
-extern RIG_TS990		rig_TS990;		// 84
-extern RIG_TS2000		rig_TS2000;		// 85
-extern RIG_TT516		rig_TT516;		// 86
-extern RIG_TT535		rig_TT535;		// 87
-extern RIG_TT538		rig_TT538;		// 88
-extern RIG_TT550		rig_TT550;		// 89
-extern RIG_TT563		rig_TT563;		// 90
-extern RIG_TT566		rig_TT566;		// 91
-extern RIG_TT588		rig_TT588;		// 92
-extern RIG_TT599		rig_TT599;		// 83
-extern RIG_AOR5K		rig_AOR5K;		// 94
-extern RIG_XI5105		rig_XI5105;		// 95
-extern RIG_Xiegu_G90	rig_XIG90;		// 96
-extern RIG_X6100		rig_X6100;		// 97
-extern RIG_PowerSDR		rig_PowerSDR;	// 98
-extern RIG_FLEX1500		rig_FLEX1500;	// 99
-extern RIG_TX500		rig_TX500;		// 100
-extern RIG_QCXP			rig_QCXP;		// 101
-extern RIG_SDR2_PRO		rig_sdr2;		// 102
-extern RIG_TCI_SUNDX	rig_tci_sundx;	// 103
-extern RIG_TCI_SUNPRO	rig_tci_sunpro;	// 104
-extern RIG_TRUSDX		rig_trusdx;		// 105
-extern RIG_QDX			rig_qdx;		// 106
-extern RIG_FT710		rig_FT710;		// 107
+extern RIG_FT747		rig_FT747;		// 7
+extern RIG_FT747GX		rig_FT747GX;	// 7a
+extern RIG_FT757GX2		rig_FT757GX2;	// 8
+extern RIG_FT767		rig_FT767;		// 9
+extern RIG_FT817		rig_FT817;		// 10
+extern RIG_FT817BB		rig_FT817BB;	// 11
+extern RIG_FT818ND		rig_FT818ND;	// 12
+extern RIG_FT847		rig_FT847;		// 13
+extern RIG_FT857D		rig_FT857D;		// 14
+extern RIG_FT890		rig_FT890;		// 15
+extern RIG_FT891		rig_FT891;		// 16
+extern RIG_FT897D		rig_FT897D;		// 17
+extern RIG_FT900		rig_FT900;		// 18
+extern RIG_FT920		rig_FT920;		// 19
+extern RIG_FT950		rig_FT950;		// 20
+extern RIG_FT990		rig_FT990;		// 21
+extern RIG_FT990A		rig_FT990A;		// 22
+extern RIG_FT991		rig_FT991;		// 23
+extern RIG_FT991A		rig_FT991A;		// 24
+extern RIG_FT1000		rig_FT1000;		// 25
+extern RIG_FT1000MP     rig_FT1000MP;	// 26
+extern RIG_FT1000MP_A	Rig_FT1000MP_A;	// 27
+extern RIG_FT2000		rig_FT2000;		// 28
+extern RIG_FTdx10		rig_FTdx10;		// 29
+extern RIG_FTdx101D		rig_FTdx101D;	// 30
+extern RIG_FTdx101MP	rig_FTdx101MP;	// 21
+extern RIG_FTdx1200		rig_FTdx1200;	// 32
+extern RIG_FTdx3000		rig_FTdx3000;	// 33
+extern RIG_FT5000		rig_FT5000;		// 34
+extern RIG_FTdx9000		rig_FTdx9000;	// 35
+extern RIG_IC703		rig_IC703;		// 36
+extern RIG_IC705		rig_IC705;		// 37
+extern RIG_IC706MKIIG	rig_IC706MKIIG;	// 38
+extern RIG_IC718		rig_IC718;		// 39
+extern RIG_IC728		rig_IC728;		// 40
+extern RIG_IC735		rig_IC735;		// 31
+extern RIG_IC746		rig_IC746;		// 42
+extern RIG_IC746PRO     rig_IC746PRO;	// 43
+extern RIG_IC751		rig_IC751;		// 44
+extern RIG_IC756		rig_IC756;		// 45
+extern RIG_IC756PRO     rig_IC756PRO;	// 46
+extern RIG_IC756PRO2	rig_IC756PRO2;	// 47
+extern RIG_IC756PRO3	rig_IC756PRO3;	// 48
+extern RIG_IC7000		rig_IC7000;		// 49
+extern RIG_IC7100		rig_IC7100;		// 50
+extern RIG_IC7200		rig_IC7200;		// 51
+extern RIG_IC7300		rig_IC7300;		// 52
+extern RIG_IC7410		rig_IC7410;		// 53
+extern RIG_IC7600		rig_IC7600;		// 54
+extern RIG_IC7610		rig_IC7610;		// 55
+extern RIG_IC7700		rig_IC7700;		// 56
+extern RIG_IC7800		rig_IC7800;		// 57
+extern RIG_IC7851		rig_IC7851;		// 58
+extern RIG_IC9100		rig_IC9100;		// 59
+extern RIG_IC9700		rig_IC9700;		// 60
+extern RIG_IC910H		rig_IC910H;		// 61
+extern RIG_ICF8101		rig_ICF8101;	// 62
+extern RIG_ICR71		rig_ICR71;		// 63
+extern RIG_K2			rig_K2;			// 64
+extern RIG_K3			rig_K3;			// 65
+extern RIG_KX3			rig_KX3;		// 66
+extern RIG_KX2			rig_KX2;		// 67
+extern RIG_K4			rig_K4;			// 68
+extern RIG_PCR1000		rig_PCR1000;	// 69
+extern RIG_RAY152		rig_RAY152;		// 70
+extern RIG_TMD710		rig_TMD710;		// 71
+extern RIG_TS440		rig_TS440;		// 72
+extern RIG_TS140		rig_TS140;		// 73
+extern RIG_TS450S		rig_TS450S;		// 74
+extern RIG_TS480HX		rig_TS480HX;	// 75
+extern RIG_TS480SAT	    rig_TS480SAT;	// 76
+extern RIG_TS570		rig_TS570;		// 77
+extern RIG_TS590S		rig_TS590S;		// 78
+extern RIG_TS590SG		rig_TS590SG;	// 79
+extern RIG_TS790		rig_TS790;		// 80
+extern RIG_TS850		rig_TS850;		// 81
+extern RIG_TS870S		rig_TS870S;		// 82
+extern RIG_TS890S		rig_TS890S;		// 83
+extern RIG_TS940S		rig_TS940S;		// 84
+extern RIG_TS950		rig_TS950;		// 85
+extern RIG_TS990		rig_TS990;		// 86
+extern RIG_TS2000		rig_TS2000;		// 87
+extern RIG_TT516		rig_TT516;		// 88
+extern RIG_TT535		rig_TT535;		// 89
+extern RIG_TT538		rig_TT538;		// 90
+extern RIG_TT550		rig_TT550;		// 91
+extern RIG_TT563		rig_TT563;		// 92
+extern RIG_TT566		rig_TT566;		// 93
+extern RIG_TT588		rig_TT588;		// 94
+extern RIG_TT599		rig_TT599;		// 85
+extern RIG_AOR5K		rig_AOR5K;		// 96
+extern RIG_XI5105		rig_XI5105;		// 97
+extern RIG_Xiegu_G90	rig_XIG90;		// 98
+extern RIG_X6100		rig_X6100;		// 99
+extern RIG_PowerSDR		rig_PowerSDR;	// 100
+extern RIG_FLEX1500		rig_FLEX1500;	// 101
+extern RIG_TX500		rig_TX500;		// 102
+extern RIG_QCXP			rig_QCXP;		// 103
+extern RIG_QDX			rig_qdx;		// 104
+extern RIG_QMX			rig_qmx;		// 105
+extern RIG_SDR2_PRO		rig_sdr2;		// 106
+extern RIG_TCI_SUNDX	rig_tci_sundx;	// 107
+extern RIG_TCI_SUNPRO	rig_tci_sunpro;	// 108
+extern RIG_TRUSDX		rig_trusdx;		// 109
+extern RIG_SmartSDR     rig_smartsdr;   // 110
+extern RIG_IC7760	rig_IC7760; // 111
 
 #endif

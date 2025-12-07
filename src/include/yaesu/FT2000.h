@@ -63,9 +63,6 @@ public:
 	void set_preamp(int val);
 	int  get_preamp();
 
-	const char * ATT_label();
-	const char * PRE_label();
-
 	void set_modeA(int val);
 	int  get_modeA();
 	void set_modeB(int val);
@@ -85,6 +82,11 @@ public:
 	void set_mic_gain(int val);
 	int  get_mic_gain();
 	void get_mic_min_max_step(int &min, int &max, int &step);
+	void set_rf_gain(int val);
+	int  get_rf_gain();
+	void set_squelch(int val);
+	int  get_squelch();
+
 	int  adjust_bandwidth(int);
 	int  def_bandwidth(int);
 

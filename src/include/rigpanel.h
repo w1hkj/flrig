@@ -66,6 +66,7 @@ extern Fl_Double_Window* XcvrDialog();
 extern Fl_Double_Window* MetersDialog();
 extern Fl_Double_Window* power_meter_scale_select();
 extern Fl_Double_Window* DisplayDialog();
+extern Fl_Double_Window* ColorsDialog();
 extern Fl_Double_Window* Memory_Dialog();
 extern Fl_Double_Window* Wide_rig_window();
 extern Fl_Double_Window* Small_rig_window();
@@ -114,8 +115,8 @@ extern Fl_Group *grp_row1a;
 
 extern Fl_ComboBox *opCENTER;
 extern Fl_ComboBox *opBW;
-extern Fl_Counter *opBW_A;
-extern Fl_Counter *opBW_B;
+extern Fl_ComboBox *opBW_A;
+extern Fl_ComboBox *opBW_B;
 
 extern Fl_Button *btnDSP;
 extern Fl_ComboBox *opDSP_lo;
@@ -314,6 +315,7 @@ extern Hspinner *spnr_cw_spot_tone;
 extern Hspinner *spnr_cw_qsk;
 extern Hspinner *spnr_cw_weight;
 extern Hspinner *spnr_cw_wpm;
+extern Hspinner *spnr_cw_vol;
 
 extern Fl_Check_Button *btn_enable_keyer;
 extern Fl_Group *genericVOX;
@@ -417,9 +419,9 @@ extern Fl_Box *tcpip_menu_box;
 extern Fl_Group *tcpip_box;
 extern Fl_Check_Button *chk_use_tcpip;
 
-extern Fl_Radio_Light_Button *btn_wide_ui;
-extern Fl_Radio_Light_Button *btn_narrow_ui;
-extern Fl_Radio_Light_Button *btn_touch_ui;
+extern Fl_Check_Button *btn_wide_ui;
+extern Fl_Check_Button *btn_narrow_ui;
+extern Fl_Check_Button *btn_touch_ui;
 extern Fl_Check_Button *chk_sliders_button;
 
 extern Fl_Box *lblTest;
@@ -450,6 +452,26 @@ extern Fl_Button *pref_slider_select;
 extern Fl_Button *prefslider_defaults;
 extern Fl_Button *btnReset;
 extern Fl_Button *btnCancel;
+
+extern Fl_Group  *meter_group;
+
+extern Fl_Button *btn_change_SMETER;
+extern Fl_Button *btn_change_PWR;
+extern Fl_Button *btn_change_SWR;
+extern Fl_Button *btn_change_ALC;
+extern Fl_Button *btn_change_IDD;
+extern Fl_Button *btn_change_VOLTS;
+
+extern Fl_SigBar *color_SMETER;
+extern Fl_SigBar *color_PWR;
+extern Fl_SigBar *color_SWR;
+extern Fl_SigBar *color_ALC;
+extern Fl_SigBar *color_IDD;
+extern Fl_SigBar *color_VOLTS;
+
+extern Fl_Tabs   *tabs_color;
+extern Fl_Group  *tab_color1;
+extern Fl_Group  *tab_color2;
 
 extern Fl_Return_Button *btnOkDisplayDialog;
 extern Fl_Light_Button *btn_lighted;

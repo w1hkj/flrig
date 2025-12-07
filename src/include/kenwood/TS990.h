@@ -130,6 +130,9 @@ public:
 	int  get_smeter();
 	int  get_swr();
 	int  get_alc();
+ 	double get_idd();
+ 	double get_voltmeter(void);
+
  	int  get_agc();
 
 	void set_volume_control(int val);
@@ -152,9 +155,6 @@ public:
 	int  next_preamp();
 	void set_preamp(int val);
 	int  get_preamp();
-
-	const char * PRE_label();
-	const char * ATT_label();
 
 	void set_ssbfilter(int val);
 	int  get_ssbfilter();

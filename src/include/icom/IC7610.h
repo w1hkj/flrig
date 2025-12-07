@@ -24,6 +24,10 @@
 #include "icom/IC746.h"
 
 class RIG_IC7610 : public RIG_ICOM  {
+protected:
+	const meterpair* pwrtbl;
+	size_t pwrtbl_size;
+
 public:
 	RIG_IC7610();
 	~RIG_IC7610(){}
@@ -52,7 +56,7 @@ public:
 	bool can_split();
 	void set_split(bool);
 	int  get_split();
-
+	void A2B();
 	bool canswap() { return true; }
 	void swapAB();
 
@@ -154,9 +158,6 @@ public:
 	int  get_attenuator();
 	int  next_attenuator(){return 0;}
 
-	const char * PRE_label();
-	const char * ATT_label();
-
 	void set_noise(bool val);
 	int  get_noise();
 	void set_nb_level(int val);
@@ -205,6 +206,12 @@ public:
 
 	void sync_date(char *dt);
 	void sync_clock(char *tm);
+};
+
+class RIG_IC7760 : public RIG_IC7610 {
+public:
+	RIG_IC7760();
+	~RIG_IC7760() {}
 };
 
 #endif

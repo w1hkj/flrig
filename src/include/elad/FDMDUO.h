@@ -63,7 +63,7 @@ public:
 	int  get_swr();
 	int  get_alc();
 	int  get_power_out();
-	void tune_rig();
+	void tune_rig(int);
 
 	void set_bwA(int val);
 	int  get_bwA();
@@ -120,6 +120,12 @@ public:
 
 	int power_scale();
 
+	void set_cw_spot_tone();
+	int  get_cw_spot_tone();
+	void get_cw_spot_tone_min_max_step(int &min, int &max, int &step);
+
+	void set_cw_vol();
+	int  get_cw_vol();
 };
 
 

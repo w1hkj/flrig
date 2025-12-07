@@ -178,12 +178,14 @@ flrig_SOURCES += \
 	rigs/other/PCR1000.cxx \
 	rigs/other/PowerSDR.cxx \
 	rigs/other/RAY152.cxx \
+	rigs/other/SmartSDR.cxx \
 	rigs/other/sunsdr2.cxx \
 	rigs/other/tcisdr.cxx \
 	rigs/other/trusdx.cxx \
 	rigs/other/TMD710.cxx \
 	rigs/qrp_labs/QCXplus.cxx \
 	rigs/qrp_labs/QDX.cxx \
+	rigs/qrp_labs/QMX.cxx \
 	rigs/tentec/TT516.cxx \
 	rigs/tentec/DELTA-II.cxx \
 	rigs/tentec/TT538.cxx \
@@ -201,6 +203,7 @@ flrig_SOURCES += \
 	rigs/yaesu/FT710.cxx \
 	rigs/yaesu/FT736R.cxx \
 	rigs/yaesu/FT747.cxx \
+	rigs/yaesu/FT747GX.cxx \
 	rigs/yaesu/FT757GX2.cxx \
 	rigs/yaesu/FT767.cxx \
 	rigs/yaesu/FT817.cxx \
@@ -227,6 +230,7 @@ flrig_SOURCES += \
 	rigs/yaesu/FTdx3000.cxx \
 	rigs/yaesu/FT5000.cxx \
 	rigs/yaesu/FTdx9000.cxx \
+	fileselector/fileselect.cxx \
 	support/debug.cxx \
 	support/dialogs.cxx \
 	support/gpio_ptt.cxx \
@@ -265,6 +269,7 @@ flrig_SOURCES += \
 	widgets/hspinner.cxx \
 	support/tod_clock.cxx \
 	server/xml_server.cxx \
+	server/xmlrpc_rig.cxx \
 	cwio/cwio.cxx \
 	cwio/morse.cxx \
 	cwio/cwioUI.cxx \
@@ -294,6 +299,7 @@ EXTRA_DIST = \
 	UI/ui_small.cxx \
 	UI/ui_touch.cxx \
 	UI/ui_setup.cxx \
+	UI/ui_colors.cxx \
 	UI/ui_memory.cxx \
 	UI/xcvr_setup.cxx \
 	UI/meters_setup.cxx \
@@ -315,6 +321,7 @@ EXTRA_DIST = \
 	include/morse.h \
 	include/debug.h \
 	include/dialogs.h \
+	include/fileselect.h \
 	include/flbrowser2.h \
 	include/flinput2.h \
 	include/flslider2.h \
@@ -336,6 +343,7 @@ EXTRA_DIST = \
 	include/hidapi.h \
 	include/hid_mac.h \
 	include/hid_win.h \
+	include/xmlrpc_rig.h \
 	include/elad/FDMDUO.h \
 	include/icom/ICbase.h \
 	include/icom/IC703.h \
@@ -377,11 +385,13 @@ EXTRA_DIST = \
 	include/other/PCR1000.h \
 	include/other/RAY152.h \
 	include/other/PowerSDR.h \
+	include/other/SmartSDR.h \
 	include/other/TMD710.h \
 	include/pl_tones.h \
 	include/ptt.h \
 	include/qrp_labs/QCXplus.h \
 	include/qrp_labs/QDX.h \
+	include/qrp_labs/QMX.h \
 	include/rig.h \
 	include/rigs.h \
 	include/rigbase.h \
@@ -437,6 +447,7 @@ EXTRA_DIST = \
 	include/yaesu/FT710.h \
 	include/yaesu/FT736R.h \
 	include/yaesu/FT747.h \
+	include/yaesu/FT747GX.h \
 	include/yaesu/FT757GX2.h \
 	include/yaesu/FT767.h \
 	include/yaesu/FT817.h \
@@ -465,6 +476,7 @@ EXTRA_DIST = \
 	include/yaesu/FTdx9000.h \
 	include/combo.h \
 	images/alc.xbm \
+	images/alc40db.xbm \
 	images/P5.xbm \
 	images/P10.xbm \
 	images/P15.xbm \
@@ -479,6 +491,7 @@ EXTRA_DIST = \
 	images/volts.xbm \
 	images/volts13.xbm \
 	images/volts50.xbm \
+	images/idd5.xbm \
 	images/idd25.xbm \
 	images/idd50.xbm \
 	cwio/cwioUI.fl \

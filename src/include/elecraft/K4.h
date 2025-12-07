@@ -79,9 +79,6 @@ public:
 	int  get_preamp();
 	int  next_preamp();
 
-	const char * PRE_label();
-	const char * ATT_label();
-
 	int  get_smeter();
 
 	void set_noise(bool on);
@@ -125,7 +122,7 @@ private:
 	bool  split_on;
 /*
 	int  get_swr();
-	void tune_rig();
+	void tune_rig(int);
 */
 };
 

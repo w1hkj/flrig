@@ -32,19 +32,17 @@
 
 LOG_FILE_SOURCE(debug::LOG_RIGCONTROL);
 
-char traceinfo[500];
+char traceinfo[1000];
 
 bool SERIALDEBUG = false;
 
 bool check_hex(const void *s, size_t len)
 {
-	unsigned char *str = (unsigned char *)s;
-	for (size_t n = 0; n < len; n++) {
-		if (str[n] == '\r' || str[n] == '\n') continue;
-		if (str[n] < 0x20) return true;
-		if (str[n] > 0x7F) return true;
-	}
-	return false;
+    unsigned char *str = (unsigned char *)s;
+    for (size_t n = 0; n < len; n++) {
+        if (!isprint(str[n])) return true;
+    }
+    return false;
 }
 
 #ifndef __WIN32__
@@ -255,9 +253,11 @@ bool Cserial::getPTT() {
 
 void Cserial::SetPTT(bool ON)
 {
+	serptt = ON;
 	if (fd < 0) {
 		if (progStatus.serialtrace || SERIALDEBUG) {
-			snprintf(traceinfo, sizeof(traceinfo), "SetPTT(...) fd < 0");
+			snprintf(traceinfo, sizeof(traceinfo), "SetPTT(...) fd < 0, PTT = %s",
+				(ON ? "ON" : "OFF") );
 			ser_trace(1, traceinfo);
 		}
 		LOG_ERROR("ptt fd < 0");
@@ -290,7 +290,6 @@ void Cserial::SetPTT(bool ON)
 		}
 		ioctl(fd, TIOCMSET, &state);
 	}
-	serptt = ON;
 }
 
 void Cserial::setRTS(bool b)
@@ -393,6 +392,7 @@ bool  Cserial::IOselect ()
 // Return type	  : # characters received
 // Argument		 : pointer to buffer; # chars to read; std::string terminator
 ///////////////////////////////////////////////////////
+
 int  Cserial::ReadBuffer (std::string &buf, int nchars, std::string find1, std::string find2)
 {
 	if (fd < 0) {
@@ -401,182 +401,115 @@ int  Cserial::ReadBuffer (std::string &buf, int nchars, std::string find1, std::
 	}
 
 	bool hex = false;
-	std::string s1, s2;
-
-	if (find1.length())
-		hex = hex || check_hex(find1.c_str(), find1.length());
-	if (find2.length())
-		hex = hex || check_hex(find2.c_str(), find2.length());
-	if (hex) {
-		s1 = str2hex(find1.c_str(), find1.length());
-		s2 = str2hex(find2.c_str(), find2.length());
-	} else {
-		s1 = find1;
-		size_t p = s1.find("\r\n");
-		if (p != std::string::npos) s1.replace(p,2,"<cr><lf>");
-		p = s1.find('\r');
-		if (p != std::string::npos) s1.replace(p,1,"<cr>");
-		p = s1.find('\n');
-		if (p != std::string::npos) s1.replace(p,1,"<lf>");
-
-		s2 = find2;
-		p = s2.find("\r\n");
-		if (p != std::string::npos) s2.replace(p,2,"<cr><lf>");
-		p = s2.find('\r');
-		if (p != std::string::npos) s2.replace(p,1,"<cr>");
-		p = s2.find('\n');
-		if (p != std::string::npos) s2.replace(p,1,"<lf>");
-	}
-
-	bool  find_two = (!find1.empty() && !find2.empty());
-	bool  find_one = (!find1.empty() && find2.empty());
-
-	if (find_two)
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer(... %d, %s, %s)", nchars, s1.c_str(), s2.c_str());
-	else if (find_one)
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer(... %d, %s)", nchars, s1.c_str());
-	else
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer(... %d)", nchars);
-
-	if (SERIALDEBUG)
-		ser_trace(1, traceinfo);
-
-	int retnum = 0;
-	int nread = 0;
-	int bytes = 0;
-
-	size_t p1, p2;
 
 	fd_set rfds;
 
 	FD_ZERO (&rfds);
 	FD_SET (fd, &rfds);
 
-	size_t tnow = zusec();
-	size_t start = tnow;
+	bool     timedout = false;
 
-	do {
+	int      bytes = 0;
+	ullint   retval = 0,
+			 start = 0,
+			 tout = progStatus.serial_timeout * 1000;
 
+	buf.clear();
+
+	start = zusec();
+
+	while ( (zusec() - start) < tout ) {
+		memset(uctemp, 0, sizeof(uctemp));
 		ioctl( fd, FIONREAD, &bytes);
 		if (bytes) {
-			unsigned char tempbuf[bytes + 1];
-			memset(tempbuf, 0, bytes + 1);
-
-			snprintf(traceinfo, sizeof(traceinfo), "bytes: %d", bytes);
-			if (SERIALDEBUG)
-				ser_trace(1, traceinfo);
-
-			retnum = read (fd, tempbuf, bytes);
-			if (retnum > 0 && retnum <= bytes) {
-				for (int nc = 0; nc < retnum; nc++)
-					buf += tempbuf[nc];
-				nread += retnum;
-			} else if (progStatus.serialtrace || SERIALDEBUG) {
-				char traceinfo[100];
-				snprintf(traceinfo, sizeof(traceinfo), "read(fd %d, tempbuf, 200) error: %s", fd,
-					(errno == EAGAIN ? "EAGAIN" :
-					errno == EWOULDBLOCK ? "EWOULDBLOCK" :
-					errno == EBADF ? "EBADF" :
-					errno == EFAULT? "EFAULT" :
-					errno == EINTR ? "EINTR" :
-					errno == EINVAL ? "EINVAL" :
-					errno == EIO ? "EIO" :
-					errno == EISDIR ? "EISDRI" : "OTHER"));
-					ser_trace(1, traceinfo);
-			}
-
-			if (find_two) {
-				p1 = buf.rfind(find1);
-				p2 = buf.rfind(find2);
-				if (p1 != std::string::npos &&
-					p2 != std::string::npos &&
-					p2 > p1) {
-					
-					if (progStatus.serialtrace || SERIALDEBUG) {
-					char traceinfo[100];
-						std::string srx = buf;
-						size_t p = srx.find("\r\n");
-						if (p != std::string::npos) srx.replace(p,2,"<cr><lf>");
-						p = srx.find('\r');
-						if (p != std::string::npos) srx.replace(p,1,"<cr>");
-						p = srx.find('\n');
-						if (p != std::string::npos) srx.replace(p,1,"<lf>");
-						bool hex = check_hex(buf.c_str(), buf.length());
-						snprintf(traceinfo, sizeof(traceinfo), "READBUFFER TWO [%0.3f msec]: %s",
-							(zusec() - start) * 1e-3,
-							(hex ? str2hex(buf.c_str(), buf.length()) : srx.c_str()) );
-						ser_trace(1, traceinfo);
-					}
-				}
-				return nread;
-			}
-
-			else if (find_one) {
-				p1 = buf.rfind(find1);
-				if (p1 != std::string::npos) {
-
-					if (progStatus.serialtrace || SERIALDEBUG) {
-						char traceinfo[100];
-						std::string srx = buf;
-						size_t p = srx.find("\r\n");
-						if (p != std::string::npos) srx.replace(p,2,"<cr><lf>");
-						p = srx.find('\r');
-						if (p != std::string::npos) srx.replace(p,1,"<cr>");
-						p = srx.find('\n');
-						if (p != std::string::npos) srx.replace(p,1,"<lf>");
-						bool hex = check_hex(buf.c_str(), buf.length());
-						snprintf(traceinfo, sizeof(traceinfo), "READBUFFER ONE [%0.3f msec]: %s",
-							(zusec() - start) * 1e-3,
-							(hex ? str2hex(buf.c_str(), buf.length()) : srx.c_str()) );
-						ser_trace(1, traceinfo);
-					}
-					return nread;
+			if ( (retval = read (fd, uctemp, bytes)) > 0) {
+				for (size_t nc = 0; nc < retval && nc < sizeof(uctemp); nc++) {
+					buf += uctemp[nc];
 				}
 			}
-
-			else if ( nread >= nchars ) {
-				if (progStatus.serialtrace || SERIALDEBUG) {
-					char traceinfo[100];
-					std::string srx = buf;
-					size_t p = srx.find("\r\n");
-					if (p != std::string::npos) srx.replace(p,2,"<cr><lf>");
-					p = srx.find('\r');
-					if (p != std::string::npos) srx.replace(p,1,"<cr>");
-					p = srx.find('\n');
-					if (p != std::string::npos) srx.replace(p,1,"<lf>");
-					bool hex = check_hex(buf.c_str(), buf.length());
-					snprintf(traceinfo, sizeof(traceinfo), "READBUFFER NCHARS [%0.3f msec]: %s",
-						(zusec() - start) * 1e-3,
-						(hex ? str2hex(buf.c_str(), buf.length()) : srx.c_str()) );
-					ser_trace(1, traceinfo);
-				}
-				return nread;
-			}
-
-			tnow = zusec();
 		}
 
+// This block only for CI-V strings
+		if (buf.length() >= 4) {
+			// make sure we have the 0xfd for Icom
+			if ( ((buf[0] & 0xFF) == 0xFE) && 
+				 ((buf[1] & 0xFF) == 0xFE)) {
+				// if our last char isn't 0xfd get some more
+				if (buf[buf.length() - 1] != '\xfd') {
+					if (progStatus.serialtrace) {
+						hex = check_hex(buf.c_str(), buf.length());
+						double readtime = (zusec() - start) / 1000.0;
+						snprintf(traceinfo, sizeof(traceinfo), 
+							"Icom get more data [%0.2f msec] (%u): %s",
+							readtime, (unsigned int)buf.length(), 
+							(hex ? str2hex(buf.c_str(),buf.length()) : buf.c_str()));
+						ser_trace(2, "0:", traceinfo);
+					}
+					continue;
+				}
+
+// test for icom echo
+				if ((buf[3] & 0xFF) == 0xE0) { 
+					size_t pos = buf.find('\xfd');
+					if (pos != std::string::npos) {
+						if (progStatus.serialtrace) {
+							hex = check_hex(buf.c_str(), buf.length());
+							double readtime = (zusec() - start) / 1000.0;
+							snprintf(traceinfo, sizeof(traceinfo), 
+								"ReadEcho [%0.2f msec] (%u): %s",
+								readtime, (unsigned int)buf.length(), 
+								(hex ? str2hex(buf.c_str(),buf.length()) : buf.c_str()));
+							ser_trace(2, "1:", traceinfo);
+						}
+						buf = buf.substr(pos + 1);
+					}
+				}
+			}
+		}
+// end ICOM CI-V parsing
+
+		if ( buf.length() >= (size_t)nchars) break;
+
+		if ( !find1.empty() && 
+			(buf.find(find1) != std::string::npos) &&
+			(buf.find(find1) == (buf.length() - find1.length()) ) ) break;
+
+		// This covers the Icom case of either 0xFA or 0xFD
+        if ( !find2.empty() &&
+			( buf.find(find2) != std::string::npos ) &&
+			(buf.find(find2) == (buf.length() - find2.length()) ) ) break;
+
 		MilliSleep(1);
-
-	} while ( (zusec() - tnow) < (size_t)(progStatus.serial_timeout * 1000L));
-
-	if (progStatus.serialtrace || SERIALDEBUG) {
-		char traceinfo[100];
-		std::string srx = buf;
-		size_t p = srx.find("\r\n");
-		if (p != std::string::npos) srx.replace(p,2,"<cr><lf>");
-		p = srx.find('\r');
-		if (p != std::string::npos) srx.replace(p,1,"<cr>");
-		p = srx.find('\n');
-		if (p != std::string::npos) srx.replace(p,1,"<lf>");
-		bool hex = check_hex(buf.c_str(), buf.length());
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer TIMED OUT [%0.3f msec]: %s",
-			(zusec() - start) * 1e-3,
-			(hex ? str2hex(buf.c_str(), buf.length()) : srx.c_str()) );
-		ser_trace(1, traceinfo);
 	}
 
-	return nread;
+	ullint readtime = zusec() - start;
+
+	if (timedout) {
+		memset(traceinfo, 0, sizeof(traceinfo));
+		snprintf(traceinfo, sizeof(traceinfo), 
+			"ReadBuffer FAILED [%f msec] wanted %d chars, read %lu chars",
+			(zusec() - start) / 1000.0,
+			nchars,
+			buf.length());
+		LOG_ERROR("%s", traceinfo);
+
+		if (progStatus.serialtrace)
+			ser_trace(1, traceinfo);
+	} else {
+		memset(traceinfo, 0, sizeof(traceinfo));
+		hex = check_hex(buf.c_str(), buf.length());
+
+		snprintf(traceinfo, sizeof(traceinfo), 
+			"ReadBuffer [%f msec]: %s",
+			readtime / 1000.0,
+			(hex ? str2hex(buf.c_str(), buf.length()) : buf.c_str()));
+
+		LOG_DEBUG("%s", traceinfo);
+		if (progStatus.serialtrace)
+			ser_trace(1, traceinfo);
+	}
+
+	return buf.length();
 }
 
 ///////////////////////////////////////////////////////
@@ -592,37 +525,36 @@ int Cserial::WriteBuffer(const char *buff, int n)
 		return 0;
 	}
 
+	std::string sw = std::string(buff, (std::size_t) n);
 	if (progStatus.serialtrace || SERIALDEBUG) {
-		std::string sw = std::string(buff, (std::size_t) n);
 		size_t p = sw.rfind("\r\n");
 		if (p == (sw.length() - 2) ) {
 			sw.replace(p, 2, "<cr><lf>");
-			ser_trace(2, "WRITE BUFFER: ", sw.c_str());
+			ser_trace(2, "WriteBuffer: ", sw.c_str());
 		} else  {
 			bool hex = check_hex(sw.c_str(), sw.length());
-			ser_trace(2, "WRITE BUFFER: ", (hex ? str2hex(sw.c_str(), sw.length()) : sw.c_str()));
+			ser_trace(2, "WriteBuffer: ", (hex ? str2hex(sw.c_str(), sw.length()) : sw.c_str()));
 		}
 	}
 
-	int ret = 0;
+	FlushBuffer();
+
 	if (progStatus.serial_write_delay) {
-		for (int j = 0; j < n; j++) {
-			ret = write (fd, &buff[j], 1);
+		size_t ret = 0;
+		for (int i = 0; i < n; i++) {
+			ret = write (fd, &buff[i], 1);
+			bytes_written += ret;
 			MilliSleep(progStatus.serial_write_delay);
-			if (!ret) break;
 		}
-	} else
-		ret = write (fd, buff, n);
-
-	int timeout = progStatus.serial_post_write_delay;
-	while (timeout > 0) {
-		if (timeout > 10) MilliSleep(10);
-		else MilliSleep(timeout);
-		timeout -= 10;
-		Fl::awake();
+	} else {
+		size_t ret = write (fd, buff, n);
+		bytes_written = ret;
 	}
 
-	return ret;
+	if (progStatus.serial_post_write_delay)
+		MilliSleep(progStatus.serial_post_write_delay);
+
+	return bytes_written;
 }
 
 ///////////////////////////////////////////////////////
@@ -649,6 +581,7 @@ void Cserial::FlushBuffer()
 	if (fd < 0)
 		return;
 	tcflush (fd, TCIFLUSH);
+	
 }
 
 //=============================================================================
@@ -707,26 +640,23 @@ bool Cserial::OpenPort()
 			  0);
 
 	if (hComm == INVALID_HANDLE_VALUE) {
-		LOG_ERROR("Open Comm port %s ; hComm = %u", 
+		snprintf(traceinfo, sizeof(traceinfo),
+			"INVALID_HANDLE_VALUE: Open Comm port %s ; hComm = %llu\n",
 			COMportname.c_str(),
 			(unsigned long long)hComm);
+		LOG_ERROR("%s", traceinfo); 
 
-		if (progStatus.serialtrace || SERIALDEBUG) {
-			snprintf(traceinfo, sizeof(traceinfo),
-				"INVALID_HANDLE_VALUE: Open Comm port %s ; hComm = %u\n",
-				COMportname.c_str(),
-				(unsigned long long)hComm);
-			ser_trace(1, traceinfo);
-		}
+		if (progStatus.serialtrace) ser_trace(1, traceinfo);
 
 		return false;
 	}
 
 	if (progStatus.serialtrace || SERIALDEBUG) {
 		snprintf(traceinfo, sizeof(traceinfo),
-			"Open Comm port %s ; hComm = %u\n",
+			"Open Comm port %s ; hComm = %llu\n",
 			COMportname.c_str(),
 			(unsigned long long)hComm);
+		LOG_INFO("%s", traceinfo);
 		ser_trace(1, traceinfo);
 		}
 
@@ -810,10 +740,10 @@ static  DWORD dwBytesTxD=0;
 int  Cserial::ReadBuffer (std::string &buf, int nchars, std::string find1, std::string find2)
 {
 	if (hComm == INVALID_HANDLE_VALUE) {
-		if (progStatus.serialtrace || SERIALDEBUG) {
-			snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer, invalid handle\n");
+		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer, invalid handle\n");
+		LOG_ERROR("%s", traceinfo);
+		if (progStatus.serialtrace || SERIALDEBUG)
 			ser_trace(1, traceinfo);
-		}
 		return 0;
 	}
 
@@ -845,103 +775,114 @@ int  Cserial::ReadBuffer (std::string &buf, int nchars, std::string find1, std::
 		if (p != std::string::npos) s2.replace(p,1,"<lf>");
 	}
 
-	bool  find_two = (!find1.empty() && !find2.empty());
-	bool  find_one = (!find1.empty() && find2.empty());
+	memset(traceinfo, 0, sizeof(traceinfo));
 
-	if (find_two)
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer(... %d, %s, %s)", nchars, s1.c_str(), s2.c_str());
-	else if (find_one)
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer(... %d, %s)", nchars, s1.c_str());
-	else
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer(... %d)", nchars);
+	long unsigned int thisread = 0;
+	size_t maxchars = nchars + nBytesWritten;
+	ullint start = 0;
+	ullint tout = progStatus.serial_timeout * 1000;
 
-	if (progStatus.serialtrace || SERIALDEBUG)
-		ser_trace(1, traceinfo);
+	int nread = 0;
 
-	DWORD dwRead = 0;
-	int   nread = 0;
-	BOOL  retval = 0;
-	unsigned char uctemp[nchars + 1];
+	bool retval = false;
 
-	size_t tnow = zusec();
-	size_t start = tnow;
+	buf.clear();
 
-	do {
+	start = zusec();
 
-		memset(uctemp, 0, nchars + 1);
-		retval = ReadFile(hComm, uctemp, nchars - nread, &dwRead, NULL);
-
-		if (progStatus.serialtrace || SERIALDEBUG) {
-			int hex = check_hex(buf.c_str(), buf.length());
-			snprintf(traceinfo, sizeof(traceinfo), 
-				"ReadFile retval: %d, dwRead: %ld, %s",
-				retval,
-				dwRead,
-				(hex ? str2hex(buf.c_str(), buf.length()) : buf.c_str()) );
-			ser_trace(1, traceinfo);
+	while ( (zusec() - start) < tout ) {
+		memset(uctemp, 0, sizeof(uctemp));
+		if ( (retval = ReadFile (hComm, uctemp, maxchars, &thisread, NULL)) ) {
+			for (size_t n = 0; n < thisread && n < sizeof(uctemp); n++) {
+				buf += uctemp[n];
+				++nread;
+			}
 		}
-
-		if (retval == 0) {
-			goto doloop;
-		}
-
-		if (dwRead == 0) {
-			goto doloop;
-		}
-
-		for (int nc = 0; nc < (int)dwRead; nc++)
-			buf += uctemp[nc];
-
-		nread += (int)dwRead;
-
-		if (find_two) {
-			size_t p1 = buf.rfind(find1);
-			size_t p2 = buf.rfind(find2);
-			if (p1 != std::string::npos &&
-				p2 != std::string::npos &&
-				p2 > p1) {
-				if (progStatus.serialtrace || SERIALDEBUG) {
+		// This block only for CI-V strings
+		if (buf.length() >= 4) {
+			// make sure we have the 0xfd for Icom
+			if ( ((buf[0] & 0xFF) == 0xFE) && 
+				 ((buf[1] & 0xFF) == 0xFE)) {
+				// if our last char isn't 0xfd get some more
+				if (buf[buf.length() - 1] != '\xfd') {
 					hex = check_hex(buf.c_str(), buf.length());
-					snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer TWO [%0.3f msec]: %s", (zusec() - start) * 1e-3,
-						(hex ? str2hex(buf.c_str(), buf.length()) : buf.c_str()));
-					ser_trace(1, traceinfo);
+					double readtime = (zusec() - start) / 1000.0;
+					snprintf(traceinfo, sizeof(traceinfo), 
+						"Icom get more data [%0.2f msec] (%u): %s",
+						readtime, (unsigned int)buf.length(), 
+						(hex ? str2hex(buf.c_str(),buf.length()) : buf.c_str()));
+					if (progStatus.serialtrace)
+						ser_trace(2, "0:", traceinfo);
+					continue;
 				}
-				return nread;
-			}
-		}
 
-		else if (find_one) {
-			if (buf.rfind(find1) != std::string::npos) {
-				if (progStatus.serialtrace || SERIALDEBUG) {
-					hex = check_hex(buf.c_str(), buf.length());
-					snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer ONE [%0.3f msec]: %s", (zusec() - start) * 1e-3,
-						(hex ? str2hex(buf.c_str(), buf.length()) : buf.c_str()) );
-					ser_trace(1, traceinfo);
+				// test for icom echo
+				if ((buf[3] & 0xFF) == 0xE0) { 
+					size_t pos = buf.find('\xfd');
+					if (pos != std::string::npos) {
+						hex = check_hex(buf.c_str(), buf.length());
+						double readtime = (zusec() - start) / 1000.0;
+						snprintf(traceinfo, sizeof(traceinfo), 
+							"ReadEcho [%0.2f msec] (%u): %s",
+							readtime, (unsigned int)buf.length(), 
+							(hex ? str2hex(buf.c_str(),buf.length()) : buf.c_str()));
+						if (progStatus.serialtrace)
+							ser_trace(2, "1:", traceinfo);
+						buf = buf.substr(pos + 1);
+					}
+					nread = buf.length();
 				}
-				return nread;
 			}
 		}
+// end ICOM CI-V parsing
 
-		else if ( nread >= nchars ) {
-			if (progStatus.serialtrace || SERIALDEBUG) {
-				hex = check_hex(buf.c_str(), buf.length());
-				snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer NCHARS [%0.3f msec]: %s", (zusec() - start) * 1e-3,
-					(hex ? str2hex(buf.c_str(), buf.length()) : buf.c_str()) );
-				ser_trace(1, traceinfo);
-			}
-			return nread;
-		}
-		tnow = zusec();
-doloop:
-		MilliSleep(1);
-	} while ( (zusec() - tnow) < (size_t)(progStatus.serial_timeout * 1000L));
+		if ( buf.length() >= (size_t)nchars) break;
 
-	if (progStatus.serialtrace || SERIALDEBUG) {
-		hex = check_hex(buf.c_str(), buf.length());
-		snprintf(traceinfo, sizeof(traceinfo), "ReadBuffer TIMED OUT [%0.3f msec]: %s", (zmsec() - start) * 1e-3,
-			(hex ? str2hex(buf.c_str(), buf.length()) : buf.c_str()) );
-		ser_trace(1, traceinfo);
+		if ( !find1.empty() && 
+			(buf.find(find1) != std::string::npos) &&
+			(buf.find(find1) == (buf.length() - find1.length()) ) ) break;
+
+		// This covers the Icom case of either 0xFA or 0xFD
+        if ( !find2.empty() &&
+			( buf.find(find2) != std::string::npos ) &&
+			(buf.find(find2) == (buf.length() - find2.length()) ) ) break;
+
+		if (!thisread || !retval) MilliSleep(1);
 	}
+
+	hex = check_hex(buf.c_str(), buf.length());
+	double readtime = (zusec() - start) / 1000.0;
+	snprintf(traceinfo, sizeof(traceinfo), 
+		"ReadBuffer3 [%0.2f msec] (%u): %s",
+		readtime, (unsigned int)buf.length(), 
+		(hex ? str2hex(buf.c_str(),buf.length()) : buf.c_str()));
+
+	if (progStatus.serialtrace)
+		ser_trace(2, "1:", traceinfo);
+
+
+#if 0
+	snprintf(traceinfo, sizeof(traceinfo), 
+	"ReadBuffer [%0.2f msec] (%d): %s",
+		readtime, nread, 
+		(hex ? str2hex(buf.c_str(), buf.length()) : buf.c_str()));
+
+	LOG_DEBUG("%s", traceinfo);
+	if (progStatus.serialtrace)
+		ser_trace(1, traceinfo);
+#endif
+
+	if ( ( nread >= nchars ) || ( !hex && (strchr(buf.c_str(),';') != NULL ) ) )
+		return nread;
+
+	snprintf(traceinfo, sizeof(traceinfo), 
+		"ReadBuffer4 FAILED [%0.2f msec], read %d bytes, expected %d bytes",
+		readtime, nread, nchars);
+	LOG_ERROR("%s", traceinfo);
+
+	if (progStatus.serialtrace)
+		ser_trace(2, "2:", traceinfo);
+
 	return nread;
 }
 
@@ -986,34 +927,31 @@ int Cserial::WriteBuffer(const char *buff, int n)
 		size_t p = sw.rfind("\r\n");
 		if (p == (sw.length() - 2) ) {
 			sw.replace(p, 2, "<cr><lf>");
-			ser_trace(2, "WRITE BUFFER: ", sw.c_str());
+			ser_trace(2, "WriteBuffer: ", sw.c_str());
 		} else  {
 			bool hex = check_hex(sw.c_str(), sw.length());
-			ser_trace(2, "WRITE BUFFER: ", (hex ? str2hex(sw.c_str(), sw.length()) : sw.c_str()));
+			ser_trace(2, "WriteBuffer: ", (hex ? str2hex(sw.c_str(), sw.length()) : sw.c_str()));
 		}
 	}
 
-	int ret = 0;
+	FlushBuffer();
+
 	if (progStatus.serial_write_delay) {
-		for (int j = 0; j < n; j++) {
-			WriteFile (hComm, &buff[j], 1, &nBytesWritten, NULL);
+		int total = 0;
+		for (int i = 0; i < n; i++) {
+			WriteFile (hComm, &buff[i], 1,  &nBytesWritten, NULL);
+			total += nBytesWritten;
 			MilliSleep(progStatus.serial_write_delay);
-			ret += nBytesWritten;
 		}
+		nBytesWritten = total;
 	} else {
-		WriteFile (hComm, buff, n, &nBytesWritten, NULL);
-		ret = nBytesWritten;
+		WriteFile (hComm, buff, n,  &nBytesWritten, NULL);
 	}
 
-	int timeout = progStatus.serial_post_write_delay;
-	while (timeout > 0) {
-		if (timeout > 10) MilliSleep(10);
-		else MilliSleep(timeout);
-		timeout -= 10;
-		Fl::awake();
-	}
+	if (progStatus.serial_post_write_delay)
+		MilliSleep(progStatus.serial_post_write_delay);
 
-	return ret;
+	return nBytesWritten;
 }
 
 
@@ -1028,41 +966,15 @@ int Cserial::WriteBuffer(const char *buff, int n)
 // Argument		 : DWORD WriteTotalTimeoutConstant
 ///////////////////////////////////////////////////////
 bool Cserial::SetCommunicationTimeouts(
-	DWORD ReadIntervalTimeout, // msec
+	DWORD ReadIntervalTimeout,
 	DWORD ReadTotalTimeoutMultiplier,
 	DWORD ReadTotalTimeoutConstant,
 	DWORD WriteTotalTimeoutMultiplier,
 	DWORD WriteTotalTimeoutConstant
 )
 {
-	if((bPortReady = GetCommTimeouts (hComm, &CommTimeoutsSaved))==0)   {
+	if((bPortReady = GetCommTimeouts (hComm, &CommTimeoutsSaved)) == 0)   {
 		return false;
-	}
-	LOG_ERROR("\n\
-Read Interval Timeout............... %ld\n\
-Read Total Timeout Multiplier....... %ld\n\
-Read Total Timeout Constant Timeout. %ld\n\
-Write Total Timeout Constant........ %ld\n\
-Write Total Timeout Multiplier...... %ld",
-	CommTimeoutsSaved.ReadIntervalTimeout,
-	CommTimeoutsSaved.ReadTotalTimeoutMultiplier,
-	CommTimeoutsSaved.ReadTotalTimeoutConstant,
-	CommTimeoutsSaved.WriteTotalTimeoutConstant,
-	CommTimeoutsSaved.WriteTotalTimeoutMultiplier);
-
-	if (progStatus.serialtrace || SERIALDEBUG) {
-		snprintf(traceinfo, sizeof(traceinfo), "\
-Read Interval Timeout............... %ld\n\
-Read Total Timeout Multiplier....... %ld\n\
-Read Total Timeout Constant Timeout. %ld\n\
-Write Total Timeout Constant........ %ld\n\
-Write Total Timeout Multiplier...... %ld\n",
-		CommTimeoutsSaved.ReadIntervalTimeout,
-		CommTimeoutsSaved.ReadTotalTimeoutMultiplier,
-		CommTimeoutsSaved.ReadTotalTimeoutConstant,
-		CommTimeoutsSaved.WriteTotalTimeoutConstant,
-		CommTimeoutsSaved.WriteTotalTimeoutMultiplier);
-		ser_trace(1, traceinfo);
 	}
 
 	CommTimeouts.ReadIntervalTimeout = ReadIntervalTimeout;
@@ -1073,7 +985,36 @@ Write Total Timeout Multiplier...... %ld\n",
 
 	bPortReady = SetCommTimeouts (hComm, &CommTimeouts);
 
-	if(bPortReady ==0) {
+	snprintf(traceinfo, sizeof(traceinfo), "\n\
+============     COMM TIMEOUTS     ================\n\
+Saved Read Interval Timeout............... %ld\n\
+Saved Read Total Timeout Multiplier....... %ld\n\
+Saved Read Total Timeout Constant Timeout. %ld\n\
+Saved Write Total Timeout Constant........ %ld\n\
+Saved Write Total Timeout Multiplier...... %ld\n\
+===================================================\n\
+Set Read Interval Timeout................. %ld\n\
+Set Read Total Timeout Multiplier......... %ld\n\
+Set Read Total Timeout Constant Timeout... %ld\n\
+Set Write Total Timeout Constant.......... %ld\n\
+Set Write Total Timeout Multiplier........ %ld\n\
+===================================================",
+	CommTimeoutsSaved.ReadIntervalTimeout,
+	CommTimeoutsSaved.ReadTotalTimeoutMultiplier,
+	CommTimeoutsSaved.ReadTotalTimeoutConstant,
+	CommTimeoutsSaved.WriteTotalTimeoutConstant,
+	CommTimeoutsSaved.WriteTotalTimeoutMultiplier,
+	CommTimeouts.ReadIntervalTimeout,
+	CommTimeouts.ReadTotalTimeoutMultiplier,
+	CommTimeouts.ReadTotalTimeoutConstant,
+	CommTimeouts.WriteTotalTimeoutConstant,
+	CommTimeouts.WriteTotalTimeoutMultiplier);
+
+	LOG_INFO("%s", traceinfo);
+
+	if (progStatus.serialtrace) ser_trace(1, traceinfo);
+	
+	if (bPortReady == 0) {
 		CloseHandle(hComm);
 		return false;
 	}
@@ -1152,18 +1093,17 @@ Write Total Timeout Multiplier...... %ld\n",
 
 bool Cserial::SetCommTimeout() {
 	return SetCommunicationTimeouts (
-		0,		// Read Interval Timeout
-		0,		// Read Total Timeout Multiplier
-		50,		// Read Total Timeout Constant
-		50,		// Write Total Timeout Constant
-		0		// Write Total Timeout Multiplier
-		);
-//	CommTimeouts.ReadIntervalTimeout = 50;
-//	CommTimeouts.ReadTotalTimeoutConstant = 50;
-//	CommTimeouts.ReadTotalTimeoutMultiplier=10;
-//	CommTimeouts.WriteTotalTimeoutMultiplier=10;
-//	CommTimeouts.WriteTotalTimeoutConstant = 50;
-
+	// Read Interval Timeout
+		MAXDWORD,
+	// Read Total Timeout Multiplier
+		MAXDWORD,
+	// Read Total Timeout Constant
+		1, // progStatus.serial_timeout ? progStatus.serial_timeout : 5,
+	// Write Total Timeout Constant
+		0,
+	// Write Total Timeout Multiplier
+		0
+	);
 }
 
 ///////////////////////////////////////////////////////
@@ -1235,6 +1175,11 @@ bool Cserial::ConfigurePort(
 	}
 
 	if (progStatus.serialtrace || SERIALDEBUG) {
+		ser_trace(1, traceinfo);
+	}
+
+	bPortReady = SetCommState(hComm, &dcb);
+
 	snprintf(traceinfo, sizeof(traceinfo), "\
 \n\
 Set Comm State:\n\
@@ -1256,41 +1201,40 @@ DCB.XoffChar        %d\n\
 DCB.fAbortOnError   %d\n\
 DCB.fOutxCtsFlow    %d\n\
 DCB.fOutxDsrFlow    %d\n",
-	(int)dcb.DCBlength,
-	(int)dcb.BaudRate,
-	(int)dcb.ByteSize,
-	(int)dcb.Parity,
-	(int)dcb.StopBits,
-	(int)dcb.fBinary,
-	(int)dcb.fDtrControl,
-	(int)dcb.fRtsControl,
-	(int)dcb.fDsrSensitivity,
-	(int)dcb.fParity,
-	(int)dcb.fOutX,
-	(int)dcb.fInX,
-	(int)dcb.fNull,
-	(int)dcb.XonChar,
-	(int)dcb.XoffChar,
-	(int)dcb.fAbortOnError,
-	(int)dcb.fOutxCtsFlow,
-	(int)dcb.fOutxDsrFlow);
-		ser_trace(1, traceinfo);
-	}
+		(int)dcb.DCBlength,
+		(int)dcb.BaudRate,
+		(int)dcb.ByteSize,
+		(int)dcb.Parity,
+		(int)dcb.StopBits,
+		(int)dcb.fBinary,
+		(int)dcb.fDtrControl,
+		(int)dcb.fRtsControl,
+		(int)dcb.fDsrSensitivity,
+		(int)dcb.fParity,
+		(int)dcb.fOutX,
+		(int)dcb.fInX,
+		(int)dcb.fNull,
+		(int)dcb.XonChar,
+		(int)dcb.XoffChar,
+		(int)dcb.fAbortOnError,
+		(int)dcb.fOutxCtsFlow,
+		(int)dcb.fOutxDsrFlow);
 
-	bPortReady = SetCommState(hComm, &dcb);
+	LOG_INFO("%s", traceinfo);
 
-	if (progStatus.serialtrace || SERIALDEBUG) {
-		long err = GetLastError();
-		snprintf(traceinfo, sizeof(traceinfo),
-			"SetCommState handle %u, returned %d, error = %d\n",
-			(unsigned long long)hComm, bPortReady, (int)err);
-		ser_trace(1, traceinfo);
-	}
+	if (progStatus.serialtrace) ser_trace(1, traceinfo);
 
 	if (bPortReady == 0) {
+		long err = GetLastError();
+		snprintf(traceinfo, sizeof(traceinfo),
+			"SetCommState handle %llu, returned %d, error = %d\n",
+			(unsigned long long)hComm, bPortReady, (int)err);
+		LOG_ERROR("%s", traceinfo);
+		ser_trace(1, traceinfo);
 		CloseHandle(hComm);
 		return false;
 	}
+
 	return SetCommTimeout();
 }
 

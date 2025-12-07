@@ -28,6 +28,7 @@
 #include "trace.h"
 #include "xml_server.h"
 
+#include "xmlrpc_rig.h"
 #include "XmlRpc.h"
 
 Fl_Group *tabXCVR = (Fl_Group *)0;
@@ -43,7 +44,6 @@ Fl_Group *tabXCVR = (Fl_Group *)0;
 	Fl_ComboBox *mnuBaudrate = (Fl_ComboBox *)0;
 	Fl_Check_Button *btnTwoStopBit = (Fl_Check_Button *)0;
 	Fl_Check_Button *btnOneStopBit = (Fl_Check_Button *)0;
-	Fl_Check_Button *btnRigCatEcho = (Fl_Check_Button *)0;
 
 	Fl_ListBox *lbox_catptt = (Fl_ListBox *)0;
 	Fl_ListBox *lbox_rtsptt = (Fl_ListBox *)0;
@@ -92,10 +92,16 @@ Fl_Group *tabOTHER = (Fl_Group *)0;
 	Fl_Counter *cnt_power_limit = (Fl_Counter *)0;
 	Fl_Check_Button *btn_enable_power_limit = (Fl_Check_Button *)0;
 
+Fl_Group *tabCLIENT = (Fl_Group *)0;
+	Fl_Box *client_text = (Fl_Box *)0;
+	Fl_Input2 *inp_client_addr = (Fl_Input2 *)0;
+	Fl_Input2 *inp_client_port = (Fl_Input2 *)0;
+
 Fl_Group *tabSERVER = (Fl_Group *)0;
 	Fl_Box *server_text = (Fl_Box *)0;
 	Fl_Input2 *inp_serverport = (Fl_Input2 *)0;
 	Fl_Box *box_fldigi_connect = (Fl_Box *)0;
+	Fl_Check_Button *btn_reject_xmlrpc_mode = (Fl_Check_Button *)0;
 
 Fl_Group *tabPOLLING = (Fl_Group *)0;
 	Fl_Check_Button *poll_smeter = (Fl_Check_Button *)0;
@@ -137,6 +143,7 @@ Fl_Group *tabPOLLING = (Fl_Group *)0;
 
 Fl_Group *tabSNDCMD = (Fl_Group *)0;
 	Fl_Input2 *txt_command = (Fl_Input2 *)0;
+	Fl_Check_Button *btn_expect_response = (Fl_Check_Button *)0;
 	Fl_Button *btn_icom_pre = (Fl_Button *)0;
 	Fl_Button *btn_icom_post = (Fl_Button *)0;
 	Fl_Button *btn_send_command = (Fl_Button *)0;
@@ -277,6 +284,31 @@ Fl_Group *tabCOMMANDS = (Fl_Group *)0;
 	Fl_Input2 * start_exit_text7  = (Fl_Input2 *)0;
 	Fl_Input2 * start_exit_label8 = (Fl_Input2 *)0;
 	Fl_Input2 * start_exit_text8  = (Fl_Input2 *)0;
+
+	Fl_Check_Button * canRespond1 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond2 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond3 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond4 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond5 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond6 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond7 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond8 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond9 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond10 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond11 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond12 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond13 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond14 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond15 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond16 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond17 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond18 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond19 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond20 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond21 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond22 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond23 = (Fl_Check_Button *)0;
+	Fl_Check_Button * canRespond24 = (Fl_Check_Button *)0;
 
 	Fl_Output * cmdResponse = (Fl_Output *)0;
 
@@ -425,14 +457,6 @@ static void cb_btnOneStopBit(Fl_Check_Button* o, void*) {
 		progStatus.stopbits = 1;
 	} else
 		o->value(true);
-	btn_init_ser_port->labelcolor(FL_RED);
-	btn_init_ser_port->redraw_label();
-
-	btn2_init_ser_port->labelcolor(FL_RED);
-	btn2_init_ser_port->redraw_label();
-}
-
-static void cb_btnRigCatEcho(Fl_Check_Button*, void*) {
 	btn_init_ser_port->labelcolor(FL_RED);
 	btn_init_ser_port->redraw_label();
 
@@ -621,6 +645,18 @@ static void cb_server_port(Fl_Input2* o, void*) {
 	set_server_port(::xmlport);
 }
 
+static void cb_reject_xmlrpc_mode(Fl_Check_Button *btn, void *) {
+	progStatus.reject_xmlrpc_mode = btn->value();
+}
+
+static void cb_client_addr(Fl_Input2* o, void*) {
+	progStatus.xmlrig_addr = o->value();
+}
+
+static void cb_client_port(Fl_Input2* o, void*) {
+	progStatus.xmlrig_port = o->value();
+}
+
 static void cb_poll_smeter(Fl_Check_Button* o, void*) {
 	progStatus.poll_smeter = o->value();
 }
@@ -791,7 +827,7 @@ static void cb_btnSetAdd(Fl_Button*, void*) {
 }
 
 static void cb_btn_send_command(Fl_Button *o, void*) {
-	cb_send_command(txt_command->value(), txt_response);
+	cb_send_command(txt_command->value(), txt_response, btn_expect_response->value());
 }
 
 static const char hexsym[] = "0123456789ABCDEF";
@@ -903,6 +939,36 @@ static void cb_shftcmdtext(Fl_Input2 *o, void *d) {
 	*cmd[val] = o->value();
 }
 
+static void cb_canrespond(Fl_Check_Button *o, void *d) {
+	size_t val = reinterpret_cast<size_t>(d);
+	switch (val) {
+		case 1 : progStatus.expect1 = o->value(); break;
+		case 2 : progStatus.expect2 = o->value(); break;
+		case 3 : progStatus.expect3 = o->value(); break;
+		case 4 : progStatus.expect4 = o->value(); break;
+		case 5 : progStatus.expect5 = o->value(); break;
+		case 6 : progStatus.expect6 = o->value(); break;
+		case 7 : progStatus.expect7 = o->value(); break;
+		case 8 : progStatus.expect8 = o->value(); break;
+		case 9 : progStatus.expect9 = o->value(); break;
+		case 10 : progStatus.expect10 = o->value(); break;
+		case 11 : progStatus.expect11 = o->value(); break;
+		case 12 : progStatus.expect12 = o->value(); break;
+		case 13 : progStatus.expect13 = o->value(); break;
+		case 14 : progStatus.expect14 = o->value(); break;
+		case 15 : progStatus.expect15 = o->value(); break;
+		case 16 : progStatus.expect16 = o->value(); break;
+		case 17 : progStatus.expect17 = o->value(); break;
+		case 18 : progStatus.expect18 = o->value(); break;
+		case 19 : progStatus.expect19 = o->value(); break;
+		case 20 : progStatus.expect20 = o->value(); break;
+		case 21 : progStatus.expect21 = o->value(); break;
+		case 22 : progStatus.expect22 = o->value(); break;
+		case 23 : progStatus.expect23 = o->value(); break;
+		case 24 : progStatus.expect24 = o->value(); break;
+	}
+}
+
 static void cb_se_label(Fl_Input2 *o, void *d) {
 	size_t val = reinterpret_cast<size_t>(d);
 	std::string *labels[] =
@@ -930,6 +996,8 @@ static void cb_se_text(Fl_Input2 *o, void *d) {
 	*cmd[val] = o->value();
 }
 
+extern bool testmode;
+
 static void cb_init_ser_port(Fl_Return_Button*, void*) {
 
 	if (selrig->io_class == TCI) {
@@ -941,7 +1009,7 @@ static void cb_init_ser_port(Fl_Return_Button*, void*) {
 	std::string p2 = selectAuxPort->value();
 	std::string p3 = selectSepPTTPort->value();
 
-	if ( (p1.compare("NONE") != 0) && (p1 == p2 || p1 == p3) ) {
+	if ( !testmode && (p1 != "NONE") && (p1 == p2 || p1 == p3) ) {
 		fl_message("Select separate ports");
 		return;
 	}
@@ -959,40 +1027,48 @@ static void cb_init_ser_port(Fl_Return_Button*, void*) {
 	{ guard_lock gl_serial(&mutex_serial);
 		bypass_serial_thread_loop = true;
 trace(1, "close serial port");
-		RigSerial->ClosePort();
+		progStatus.xcvr_serial_port = p1;
+		if (p1 == "xml_client") {
+			if (connect_to_client())
+				progStatus.xmlrpc_rig = true;
+			else
+				progStatus.xmlrpc_rig = false;;
+		} else {
+			RigSerial->ClosePort();
+
+			progStatus.serial_baudrate = mnuBaudrate->index();
+			progStatus.stopbits = btnOneStopBit->value() ? 1 : 2;
+			progStatus.serial_retries = (int)cntRigCatRetries->value();
+			progStatus.serial_timeout = (int)cntRigCatTimeout->value();
+			progStatus.serial_post_write_delay = (int)cntPostWriteDelay->value();
+
+			progStatus.serial_rtsptt = lbox_rtsptt->index();
+			progStatus.serial_catptt = lbox_catptt->index();
+			progStatus.serial_dtrptt = lbox_dtrptt->index();
+
+			progStatus.serial_rtscts = chkrtscts->value();
+			progStatus.serial_rtsplus = btnrtsplus1->value();
+			progStatus.serial_dtrplus = btndtrplus1->value();
+		}
 	}
+
 trace(1, "clear frequency list");
 	clearList();
 	saveFreqList();
 	selrig = (rigbase *)(selectRig->data());
 	xcvr_name = selrig->name_;
 
-	progStatus.xcvr_serial_port = selectCommPort->value();
-
-	progStatus.serial_baudrate = mnuBaudrate->index();
-	progStatus.stopbits = btnOneStopBit->value() ? 1 : 2;
-	progStatus.serial_retries = (int)cntRigCatRetries->value();
-	progStatus.serial_timeout = (int)cntRigCatTimeout->value();
-	progStatus.serial_post_write_delay = (int)cntPostWriteDelay->value();
-	progStatus.serial_echo = btnRigCatEcho->value();
-
-	progStatus.serial_rtsptt = lbox_rtsptt->index();
-	progStatus.serial_catptt = lbox_catptt->index();
-	progStatus.serial_dtrptt = lbox_dtrptt->index();
-
-	progStatus.serial_rtscts = chkrtscts->value();
-	progStatus.serial_rtsplus = btnrtsplus1->value();
-	progStatus.serial_dtrplus = btndtrplus1->value();
-
 	progStatus.imode_B  = progStatus.imode_A  = selrig->def_mode;
 	progStatus.iBW_B    = progStatus.iBW_A    = selrig->def_bw;
 	progStatus.freq_B   = progStatus.freq_A   = selrig->def_freq;
+
 trace(1, "initialize title bar");
 	init_title();
 trace(1, "start tranceiver serial port");
+
 	if (!startXcvrSerial()) {
 trace(1, "FAILED");
-		if (progStatus.xcvr_serial_port.compare("NONE") == 0) {
+		if (progStatus.xcvr_serial_port == "NONE") {
 			LOG_WARN("No comm port ... test mode");
 		} else {
 //			progStatus.xcvr_serial_port = "NONE";
@@ -1154,46 +1230,38 @@ Fl_Group *createXCVR(int X, int Y, int W, int H, const char *label)
 
 	btnOneStopBit = new Fl_Check_Button(
 		mnuBaudrate->x(), mnuBaudrate->y() + 26,
-		22, 22, _("1"));
+		100, 22, _("1 Stop Bit"));
 	btnOneStopBit->tooltip(_("One Stop Bit"));
 	btnOneStopBit->down_box(FL_DOWN_BOX);
 	btnOneStopBit->callback((Fl_Callback*)cb_btnOneStopBit);
-	btnOneStopBit->align(Fl_Align(FL_ALIGN_RIGHT));
 	btnOneStopBit->value(progStatus.stopbits == 1);
 
 	btnTwoStopBit = new Fl_Check_Button(
 		btnOneStopBit->x() + 120, btnOneStopBit->y(),
-		22, 22, _("2 -StopBits"));
+		100, 22, _("2 Stop Bits"));
 	btnTwoStopBit->down_box(FL_DOWN_BOX);
 	btnTwoStopBit->callback((Fl_Callback*)cb_btnTwoStopBit);
-	btnTwoStopBit->align(Fl_Align(FL_ALIGN_RIGHT));
 	btnTwoStopBit->value(progStatus.stopbits == 2);
 
-	btnRigCatEcho = new Fl_Check_Button(
-		btnOneStopBit->x(), btnOneStopBit->y() + 25,
-		22, 22, _("Echo "));
-	btnRigCatEcho->down_box(FL_DOWN_BOX);
-	btnRigCatEcho->callback((Fl_Callback*)cb_btnRigCatEcho);
-	btnRigCatEcho->align(Fl_Align(FL_ALIGN_RIGHT));
-	btnRigCatEcho->value(progStatus.serial_echo);
-
 	chkrtscts = new Fl_Check_Button(
-		btnTwoStopBit->x(), btnRigCatEcho->y(),
-		22, 22, _("RTS/CTS"));
+		btnTwoStopBit->x(), btnTwoStopBit->y() + 25,
+		100, 22, _("RTS/CTS"));
 	chkrtscts->tooltip(_("Xcvr uses RTS/CTS handshake"));
 	chkrtscts->down_box(FL_DOWN_BOX);
 	chkrtscts->callback((Fl_Callback*)cb_chkrtscts);
 	chkrtscts->value(progStatus.serial_rtscts);
 
 	btnrtsplus1 = new Fl_Check_Button(
-		btnRigCatEcho->x(), btnRigCatEcho->y() + 25, 22, 22, _("RTS +12 v"));
+		btnOneStopBit->x(), btnOneStopBit->y() + 50,
+		100, 22, _("RTS +12 v"));
 	btnrtsplus1->tooltip(_("Initial state of RTS"));
 	btnrtsplus1->callback((Fl_Callback*)cb_btnrtsplus);
 	btnrtsplus1->value(progStatus.serial_rtsplus);
 
 	btndtrplus1 = new Fl_Check_Button(
-		chkrtscts->x(), btnrtsplus1->y(), 22, 22, _("DTR +12 v"));
-	btndtrplus1->tooltip(_("Initial state of DTR"));
+		chkrtscts->x(), btnrtsplus1->y(),
+		100, 22, _("DTR +12 v"));
+	btndtrplus1->tooltip(_("Initia state of DTR"));
 	btndtrplus1->callback((Fl_Callback*)cb_btndtrplus);
 	btndtrplus1->value(progStatus.serial_dtrplus);
 
@@ -1216,7 +1284,7 @@ Fl_Group *createXCVR(int X, int Y, int W, int H, const char *label)
 		110, 22, _("Timeout"));
 	cntRigCatTimeout->tooltip(_("Serial port select timeout"));
 	cntRigCatTimeout->minimum(0);
-	cntRigCatTimeout->maximum(500);
+	cntRigCatTimeout->maximum(1000);
 	cntRigCatTimeout->step(1);
 	cntRigCatTimeout->value(10);
 	cntRigCatTimeout->callback((Fl_Callback*)cb_cntRigCatTimeout);
@@ -1691,9 +1759,48 @@ fldigi configuration item for xmlrpc server port."));
 	box_fldigi_connect->color(FL_LIGHT1);
 	box_fldigi_connect->align(Fl_Align(FL_ALIGN_RIGHT));
 
+	btn_reject_xmlrpc_mode = new Fl_Check_Button( X + 25, Y + 190, 18, 18, _("Ignore xmlrpc mode change"));
+	btn_reject_xmlrpc_mode->tooltip(_("Enable to ignore external mode changes\nsuch as LOG4OM changing mode from FSK to USB"));
+	btn_reject_xmlrpc_mode->callback((Fl_Callback*)cb_reject_xmlrpc_mode);
+	btn_reject_xmlrpc_mode->value(progStatus.reject_xmlrpc_mode);
+
 	tabSERVER->end();
 
 	return tabSERVER;
+}
+
+Fl_Group *createCLIENT(int X, int Y, int W, int H, const char *label)
+{
+	Fl_Group * tabCLIENT = new Fl_Group(X, Y, W, H, label);
+	tabCLIENT->hide();
+
+	client_text = new Fl_Box(X + 30, Y + 10, W - 60, 70,
+_("\
+This address / port is the server flrig to which this client\n\
+flrig will connect.  Address may any valid http port: localhost,\n\
+LAN or WAN."));
+	client_text->box(FL_FLAT_BOX);
+	client_text->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+
+	inp_client_addr = new Fl_Input2(
+		X + 130, Y + 90, 180, 22, 
+		_("Xmlrpc addr:"));
+	inp_client_addr->tooltip(_("Socket address for xmlrpc server"));
+	inp_client_addr->callback((Fl_Callback*)cb_client_addr);
+	inp_client_addr->value(progStatus.xmlrig_addr.c_str());
+	inp_client_addr->when(FL_ENTER);
+
+	inp_client_port = new Fl_Input2(
+		X + 130, Y + 120, 100, 22, 
+		_("Xmlrpc port:"));
+	inp_client_port->tooltip(_("Socket port for xmlrpc server"));
+	inp_client_port->callback((Fl_Callback*)cb_client_port);
+	inp_client_port->value(progStatus.xmlrig_port.c_str());
+	inp_client_port->when(FL_ENTER);
+
+	tabCLIENT->end();
+
+	return tabCLIENT;
 }
 
 Fl_Group *createPOLLING(int X, int Y, int W, int H, const char *label)
@@ -1931,16 +2038,18 @@ _("Enter text as ASCII std::string\nOr sequence of hex values, x80 etc separated
 	txt_command->align(Fl_Align(FL_ALIGN_BOTTOM_LEFT));
 	txt_command->when(FL_WHEN_RELEASE);
 
-	txt_response = new Fl_Output(X + 25, Y + 80, 435, 24, _("Response to the SEND button"));
-	txt_response->align(Fl_Align(FL_ALIGN_BOTTOM_LEFT));
-
-	btn_icom_pre = new Fl_Button(X + 380, Y + 115, 80, 20, _("ICOM pre"));
+	btn_icom_pre = new Fl_Button(X + 25, Y + 90, 80, 20, _("ICOM pre"));
 	btn_icom_pre->callback((Fl_Callback*)cb_btn_icom_pre);
 
-	btn_icom_post = new Fl_Button(X + 380, Y + 145, 80, 20, _("ICOM post"));
+	btn_icom_post = new Fl_Button(X + 120, Y + 90, 80, 20, _("ICOM post"));
 	btn_icom_post->callback((Fl_Callback*)cb_btn_icom_post);
 
-	btn_send_command = new Fl_Button(X + 380, Y + 180, 80, 20, _("SEND"));
+	txt_response = new Fl_Output(X + 25, Y + 120, 435, 24, _("Response to the SEND button"));
+	txt_response->align(Fl_Align(FL_ALIGN_BOTTOM_LEFT));
+
+	btn_expect_response = new Fl_Check_Button(X + 25, Y + 170, 20, 20, _("Expect response"));
+
+	btn_send_command = new Fl_Button(X + 380, Y + 200, 80, 20, _("SEND"));
 	btn_send_command->callback((Fl_Callback*)cb_btn_send_command);
 
 	tabSNDCMD->end();
@@ -1990,6 +2099,15 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 		shftcmdtext21, shftcmdtext22, shftcmdtext23, shftcmdtext24
 		};
 
+	Fl_Check_Button *canrespond[] = {
+		canRespond1,   canRespond2,   canRespond3,   canRespond4,
+		canRespond5,   canRespond6,   canRespond7,   canRespond8,
+		canRespond9,   canRespond10,  canRespond11,  canRespond12,
+		canRespond13,  canRespond14,  canRespond15,  canRespond16,
+		canRespond17,  canRespond18,  canRespond19,  canRespond20,
+		canRespond21,  canRespond22,  canRespond23,  canRespond24
+	};
+
 	std::string *cmd[] = {
 		&progStatus.command1,  &progStatus.command2,  &progStatus.command3,  &progStatus.command4,
 		&progStatus.command5,  &progStatus.command6,  &progStatus.command7,  &progStatus.command8,
@@ -2007,6 +2125,15 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 		&progStatus.shftcmd17, &progStatus.shftcmd18, &progStatus.shftcmd19, &progStatus.shftcmd20,
 		&progStatus.shftcmd21, &progStatus.shftcmd22, &progStatus.shftcmd23, &progStatus.shftcmd24
 		};
+
+	int *expect_response[] = {
+		&progStatus.expect1,  &progStatus.expect2,  &progStatus.expect3,  &progStatus.expect4, 
+		&progStatus.expect5,  &progStatus.expect6,  &progStatus.expect7,  &progStatus.expect8, 
+		&progStatus.expect9,  &progStatus.expect10, &progStatus.expect11, &progStatus.expect12, 
+		&progStatus.expect13, &progStatus.expect14, &progStatus.expect15, &progStatus.expect16, 
+		&progStatus.expect17, &progStatus.expect18, &progStatus.expect19, &progStatus.expect20,
+		&progStatus.expect21, &progStatus.expect22, &progStatus.expect23, &progStatus.expect24
+	};
 
 	Fl_Input2 *start_exit_label[] = {
 		start_exit_label1,  start_exit_label2,  start_exit_label3,  start_exit_label4,
@@ -2052,16 +2179,24 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 			cmdbtns[n] = new Fl_Input2(X + 27, Y + 46 + (n % 4) * 40, 80, 20, lbl[n]);
 			cmdbtns[n]->align(FL_ALIGN_LEFT);
 			cmdbtns[n]->value(cmdlbls[n]->c_str());
+			cmdbtns[n]->tooltip(_("command label"));
 			cmdbtns[n]->callback((Fl_Callback*)cb_cmdlbl, reinterpret_cast<void *>(n));
 
 			cmdtexts[n] = new Fl_Input2(X + 110, Y + 46 + (n % 4) * 40, W - 110 - 2, 20, "");
 			cmdtexts[n]->align(FL_ALIGN_LEFT);
 			cmdtexts[n]->value(cmd[n]->c_str());
+			cmdtexts[n]->tooltip(_("command string"));
 			cmdtexts[n]->callback((Fl_Callback*)cb_cmdtext, reinterpret_cast<void *>(n));
+
+			canrespond[n] = new Fl_Check_Button(X + 27, Y + 66 + (n % 4) * 40, 20, 20, "");
+			canrespond[n]->value(*expect_response[n]);
+			canrespond[n]->tooltip(_("check if response expected"));
+			canrespond[n]->callback((Fl_Callback*)cb_canrespond, reinterpret_cast<void *>(n));
 
 			shftcmdtexts[n] = new Fl_Input2(X + 110, Y + 66 + (n % 4) * 40, W - 110 - 2, 20, "SHIFT");
 			shftcmdtexts[n]->align(FL_ALIGN_LEFT);
 			shftcmdtexts[n]->value(shftcmd[n]->c_str());
+			shftcmdtexts[n]->tooltip(_("command string for shift command"));
 			shftcmdtexts[n]->callback((Fl_Callback*)cb_shftcmdtext, reinterpret_cast<void *>(n));
 		}
 
@@ -2087,6 +2222,11 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 			cmdtexts[n]->align(FL_ALIGN_LEFT);
 			cmdtexts[n]->value(cmd[n]->c_str());
 			cmdtexts[n]->callback((Fl_Callback*)cb_cmdtext, reinterpret_cast<void *>(n));
+
+			canrespond[n] = new Fl_Check_Button(X + 27, Y + 66 + (n % 4) * 40, 20, 20, "");
+			canrespond[n]->value(*expect_response[n]);
+			canrespond[n]->tooltip(_("check if response expected"));
+			canrespond[n]->callback((Fl_Callback*)cb_canrespond, reinterpret_cast<void *>(n));
 
 			shftcmdtexts[n] = new Fl_Input2(X + 110, Y + 66 + (n % 4) * 40, W - 110 - 2, 20, "SHIFT");
 			shftcmdtexts[n]->align(FL_ALIGN_LEFT);
@@ -2118,6 +2258,11 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 			cmdtexts[n]->value(cmd[n]->c_str());
 			cmdtexts[n]->callback((Fl_Callback*)cb_cmdtext, reinterpret_cast<void *>(n));
 
+			canrespond[n] = new Fl_Check_Button(X + 27, Y + 66 + (n % 4) * 40, 20, 20, "");
+			canrespond[n]->value(*expect_response[n]);
+			canrespond[n]->tooltip(_("check if response expected"));
+			canrespond[n]->callback((Fl_Callback*)cb_canrespond, reinterpret_cast<void *>(n));
+
 			shftcmdtexts[n] = new Fl_Input2(X + 110, Y + 66 + (n % 4) * 40, W - 110 - 2, 20, "SHIFT");
 			shftcmdtexts[n]->align(FL_ALIGN_LEFT);
 			shftcmdtexts[n]->value(shftcmd[n]->c_str());
@@ -2146,6 +2291,11 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 			cmdtexts[n]->align(FL_ALIGN_LEFT);
 			cmdtexts[n]->value(cmd[n]->c_str());
 			cmdtexts[n]->callback((Fl_Callback*)cb_cmdtext, reinterpret_cast<void *>(n));
+
+			canrespond[n] = new Fl_Check_Button(X + 27, Y + 66 + (n % 4) * 40, 20, 20, "");
+			canrespond[n]->value(*expect_response[n]);
+			canrespond[n]->tooltip(_("check if response expected"));
+			canrespond[n]->callback((Fl_Callback*)cb_canrespond, reinterpret_cast<void *>(n));
 
 			shftcmdtexts[n] = new Fl_Input2(X + 110, Y + 66 + (n % 4) * 40, W - 110 - 2, 20, "SHIFT");
 			shftcmdtexts[n]->align(FL_ALIGN_LEFT);
@@ -2176,6 +2326,11 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 			cmdtexts[n]->value(cmd[n]->c_str());
 			cmdtexts[n]->callback((Fl_Callback*)cb_cmdtext, reinterpret_cast<void *>(n));
 
+			canrespond[n] = new Fl_Check_Button(X + 27, Y + 66 + (n % 4) * 40, 20, 20, "");
+			canrespond[n]->value(*expect_response[n]);
+			canrespond[n]->tooltip(_("check if response expected"));
+			canrespond[n]->callback((Fl_Callback*)cb_canrespond, reinterpret_cast<void *>(n));
+
 			shftcmdtexts[n] = new Fl_Input2(X + 110, Y + 66 + (n % 4) * 40, W - 110 - 2, 20, "SHIFT");
 			shftcmdtexts[n]->align(FL_ALIGN_LEFT);
 			shftcmdtexts[n]->value(shftcmd[n]->c_str());
@@ -2204,6 +2359,11 @@ Fl_Group *createCOMMANDS(int X, int Y, int W, int H, const char *label)
 			cmdtexts[n]->align(FL_ALIGN_LEFT);
 			cmdtexts[n]->value(cmd[n]->c_str());
 			cmdtexts[n]->callback((Fl_Callback*)cb_cmdtext, reinterpret_cast<void *>(n));
+
+			canrespond[n] = new Fl_Check_Button(X + 27, Y + 66 + (n % 4) * 40, 20, 20, "");
+			canrespond[n]->value(*expect_response[n]);
+			canrespond[n]->tooltip(_("check if response expected"));
+			canrespond[n]->callback((Fl_Callback*)cb_canrespond, reinterpret_cast<void *>(n));
 
 			shftcmdtexts[n] = new Fl_Input2(X + 110, Y + 66 + (n % 4) * 40, W - 110 - 2, 20, "SHIFT");
 			shftcmdtexts[n]->align(FL_ALIGN_LEFT);
@@ -2671,7 +2831,7 @@ extern Fl_Double_Window *dlgXcvrConfig;
 
 Fl_Double_Window* XcvrDialog() {
 
-	int W = 675, H = 260;
+	int W = 675, H = 280;
 
 	Fl_Double_Window* w = new Fl_Double_Window(W, H, _("Configuration"));
 	w->size_range(W, H, W, H);
@@ -2689,7 +2849,9 @@ Fl_Double_Window* XcvrDialog() {
 	tab_tree->root_label(_("Configure"));
 	tab_tree->selectmode(FL_TREE_SELECT_SINGLE);
 	tab_tree->connectorstyle(FL_TREE_CONNECTOR_DOTTED);
-	tab_tree->connectorwidth(14); // default is 17
+//	tab_tree->connectorwidth(16); // default is 17
+	tab_tree->item_labelbgcolor(fl_rgb_color (progStatus.bg_red, progStatus.bg_green, progStatus.bg_blue));
+	tab_tree->item_labelfgcolor(fl_rgb_color( progStatus.fg_red, progStatus.fg_green, progStatus.fg_blue ));
 
 	tabXCVR     = createXCVR(xtabs, ytree, wtabs, htree, _("Xcvr"));
 	tabCMEDIA   = createCmediaTab(xtabs, ytree, wtabs, htree, ("PTT-Cmedia"));
@@ -2699,6 +2861,7 @@ Fl_Double_Window* XcvrDialog() {
 	tabTCPIP    = createTCPIP(xtabs, ytree, wtabs, htree, _("TCPIP & TCI"));
 	tabOTHER      = createAUX(xtabs, ytree, wtabs, htree, _("Other"));
 	tabSERVER   = createSERVER(xtabs, ytree, wtabs, htree, _("Server"));
+	tabCLIENT   = createCLIENT(xtabs, ytree, wtabs, htree, _("Client"));
 	tabPOLLING  = createPOLLING(xtabs, ytree, wtabs, htree, _("Poll"));
 	tabRESTORE  = createRestore(xtabs, ytree, wtabs, htree, _("Restore"));
 	tabCOMMANDS = createCOMMANDS(xtabs, ytree, wtabs, htree, _("Commands"));
@@ -2711,11 +2874,13 @@ Fl_Double_Window* XcvrDialog() {
 
 	add_tree_item(tabPTTGEN);
 	add_tree_item(tabCMEDIA);
+	add_tree_item(tabGPIO);
 	add_tree_item(tabTMATE2);
 
 	add_tree_item(tabTCPIP);
 	add_tree_item(tabOTHER);
 	add_tree_item(tabSERVER);
+	add_tree_item(tabCLIENT);
 	add_tree_item(tabPOLLING);
 	add_tree_item(tabRESTORE);
 	add_tree_item(tabCOMMANDS);

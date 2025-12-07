@@ -92,6 +92,14 @@ static std::vector<std::string>IC7700_fm_bws;
 static const char *vIC7700_fm_bws[] =
 { "FIXED" };
 
+//----------------------------------------------------------------------
+static std::vector<std::string>IC7600_att_labels;
+static const char *vIC7600_att_labels[] = { "ATT", "10 dB" };
+
+//static std::vector<std::string>IC7600_pre_labels;
+//static const char *vIC7600_pre_labels[] = { "PRE", "Pre 1", "Pre 2"};
+//----------------------------------------------------------------------
+
 static GUI IC7700_widgets[]= {
 	{ (Fl_Widget *)btnVol,        2, 125,  50 },	//0
 	{ (Fl_Widget *)sldrVOLUME,   54, 125, 156 },	//1
@@ -122,6 +130,12 @@ void RIG_IC7700::initialize()
 	modes_ = IC7700modes_;
 	bandwidths_ = IC7700_ssb_bws;
 	_mode_type = IC7700_mode_type;
+
+	VECTOR (IC7600_att_labels, vIC7600_att_labels);
+//	VECTOR (IC7600_pre_labels, vIC7600_pre_labels);
+
+	att_labels_ = IC7600_att_labels;
+//	pre_labels_ = IC7600_pre_labels;
 
 	IC7700_widgets[0].W = btnVol;
 	IC7700_widgets[1].W = sldrVOLUME;
@@ -518,12 +532,6 @@ int RIG_IC7700::get_attenuator()
 	return atten_level;
 }
 
-const char *RIG_IC7700::ATT_label()
-{
-	if (atten_level == 1) return "12 dB";
-	return "ATT";
-}
-
 void RIG_IC7700::set_compression(int on, int val)
 {
 	if (on) {
@@ -738,18 +746,16 @@ int RIG_IC7700::get_pbt_outer()
 	return val;
 }
 
-const char *RIG_IC7700::FILT(int &val)
+const char *RIG_IC7700::FILT(int val)
 {
 	if (inuse == onB) {
 		if (filB < 0) filB = 0;
 		if (filB > 3) filB = 3;
-		val = filB;
 		return(szfilter[filB - 1]);
 	}
 	else {
 		if (filA < 0) filA = 0;
 		if (filA > 3) filA = 3;
-		val = filA;
 		return (szfilter[filA - 1]);
 	}
 }

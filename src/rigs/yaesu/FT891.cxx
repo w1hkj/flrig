@@ -85,6 +85,14 @@ static const int FT891_wvals_AMFM[] = { 0, WVALS_LIMIT };
 
 static const int FT891_wvals_NN[] = {0, 1, WVALS_LIMIT};
 
+//----------------------------------------------------------------------
+static std::vector<std::string>FT891_att_labels;
+static const char *vFT891_att_labels[] = { "ATT", "12 dB" };
+
+static std::vector<std::string>FT891_pre_labels;
+static const char *vFT891_pre_labels[] = { "IPO", "Amp" };
+//----------------------------------------------------------------------
+
 static GUI rig_widgets[]= {
 	{ (Fl_Widget *)btnVol,        2, 125,  50 },
 	{ (Fl_Widget *)sldrVOLUME,   54, 125, 156 },
@@ -198,6 +206,12 @@ void RIG_FT891::initialize()
 	VECTOR (FT891_widths_CW, vFT891_widths_CW);
 	VECTOR (FT891_widths_AMFMnar, vFT891_widths_AMFMnar);
 	VECTOR (FT891_widths_AMFMnorm, vFT891_widths_AMFMnorm);
+
+	VECTOR (FT891_att_labels, vFT891_att_labels);
+	att_labels_ = FT891_att_labels;
+
+	VECTOR (FT891_pre_labels, vFT891_pre_labels);
+	pre_labels_ = FT891_pre_labels;
 
 	modes_ = FT891modes_;
 	bandwidths_ = FT891_widths_SSB;
@@ -672,20 +686,6 @@ int RIG_FT891::get_preamp()
 	if (p != std::string::npos)
 		preamp_level = replystr[p+3] - '0';
 	return preamp_level;
-}
-
-const char *RIG_FT891::ATT_label()
-{
-	if (atten_level == 1)
-		return "12 dB";
-	return "ATT";
-}
-
-const char *RIG_FT891::PRE_label()
-{
-	if (preamp_level == 1)
-		return "Amp";
-	return "IPO";
 }
 
 int RIG_FT891::adjust_bandwidth(int val)
@@ -1537,34 +1537,41 @@ void RIG_FT891::set_xcvr_auto_on()
 {
 	if (!progStatus.xcvr_auto_on) return;
 
+// This command requires dummy data be initially sent. Then after one
+// second and before two seconds the command is sent.
+
+	cmd = "IF;"; // use as the dummy data
+	sendCommand(cmd);
+	update_progress(0);
+	for (int i = 0; i < 1500; i += 100) {
+		MilliSleep(100);
+		update_progress(100 * i / 6000);
+		Fl::awake();
+	}
+
 	cmd = rsp = "PS";
 	cmd.append(";");
 	get_trace(1, "xcvr ON? ()");
-	wait_char(';',4, FL891_WAIT_TIME, "Test: Is Rig ON", ASC);
+	wait_char(';',4, 500, "Test: Is Rig ON", ASC);
 	gett("");
-	size_t p = replystr.rfind(rsp);
-	if (p == std::string::npos) {	// rig is off, power on
-		cmd = "PS1;";
-		set_trace(1, "set xcvr ON()");
-		sendCommand(cmd);
-		sett("");
-// wake up time for initialization
-		for (int i = 0; i < 1500; i += 100) {
-			MilliSleep(100);
-			update_progress(100 * i / 6000);
-			Fl::awake();
+
+	int powerstat;
+	if(sscanf(replystr.c_str(),"PS%d", &powerstat)) {
+		if (powerstat != 0) {
+			update_progress(0);
+			return;
 		}
-		for (int i = 1500; i < 3000; i += 100) {
-			MilliSleep(100);
-			update_progress(100 * i / 6000);
-			Fl::awake();
-		}
-		sendCommand(cmd);
-		for (int i = 3000; i < 6000; i += 100) {
-			MilliSleep(100);
-			update_progress(100 * i / 6000);
-			Fl::awake();
-		}
+	}
+
+	cmd = "PS1;";
+	set_trace(1, "set xcvr ON()");
+	sendCommand(cmd);
+	sett("");
+
+	for (int i = 1500; i < 6000; i += 100) {
+		MilliSleep(100);
+		update_progress(100 * i / 6000);
+		Fl::awake();
 	}
 }
 

@@ -132,6 +132,7 @@ public:
 private:
 	pthread_mutex_t* mutex;
 	std::string how;
+	long int start_time;
 //	int how;
 };
 
@@ -143,5 +144,7 @@ struct cpreamble
     ~cpreamble() { std::cout << m_func << " exit" << std::endl; }
 };
 #define PREAMBLE cpreamble _cpreamble(__func__);
+
+int nano_sleep(const struct timespec *req, struct timespec *rem);
 
 #endif // !THREADS_H_

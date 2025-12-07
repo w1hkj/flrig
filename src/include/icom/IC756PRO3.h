@@ -84,7 +84,7 @@ public:
 	int  get_pbt_inner();
 	int  get_pbt_outer();
 
-	const char *FILT(int &val);
+	const char *FILT(int val);
 	const char *nextFILT();
 
 	void set_squelch(int val);
@@ -107,9 +107,6 @@ public:
 	int  next_preamp();
 	void set_preamp(int val);
 	int  get_preamp();
-
-	const char * PRE_label();
-	const char * ATT_label();
 
 	int  adjust_bandwidth(int);
 	int  def_bandwidth(int);

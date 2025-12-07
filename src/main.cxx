@@ -76,6 +76,8 @@
 #include "util.h"
 #include "gettext.h"
 #include "xml_server.h"
+#include "xmlrpc_rig.h"
+
 //#include "xml_io.h"
 #include "serial.h"
 #include "ui.h"
@@ -154,8 +156,11 @@ void about()
 	std::string msg = "\
 %s\n\
 Version %s\n\
-copyright W1HKJ  <w1hkj@@w1hkj.com>\n\
-Developer:  Dave,  W1HKJ";
+copyright W1HKJ  <w1hkj25@@gmail.com>\n\
+Developer:  Dave,  W1HKJ\n\
+\n\
+Dedicated to the memory of Mike Black, W9MDB,\n\
+hamlib expert, and prolific contributor to flrig.";
 	fl_message(msg.c_str(), PACKAGE_TARNAME, PACKAGE_VERSION);
 }
 
@@ -221,7 +226,7 @@ void set_platform_ui(void)
 	   progdefaults.WaterfallFontsize = 12;
 	   progdefaults.RxFontsize = 12;
 	   progdefaults.TxFontsize = 12;
-#elif defined(__WOE32__)
+#elif defined(__WOE32__)cb_sys_foreground
 	   Fl::set_font(FL_HELVETICA, "Tahoma");
 	   FL_NORMAL_SIZE = 11;
 	   progdefaults.WaterfallFontnbr = FL_HELVETICA;
@@ -408,6 +413,9 @@ int main (int argc, char *argv[])
 {
 	std::set_terminate(flrig_terminate);
 
+// enable next statement if you need to trace the state of mutex locking
+//	activate_lock_trace = true;
+
 	int arg_idx;
 	HomeDir.clear();
 	RigHomeDir.clear();
@@ -454,6 +462,8 @@ int main (int argc, char *argv[])
 		}
 
 #endif
+
+	make_trace_window();
 	checkdirectories();
 
 #if SERIAL_DEBUG
@@ -520,7 +530,7 @@ int main (int argc, char *argv[])
 
 	meters_dialog = win_meters();
 
-	progStatus.UI_laststate();
+//	progStatus.UI_laststate();
 
 	meters_dialog->resize(progStatus.metersX, progStatus.metersY, 210, 190);
 	if (progStatus.meters_dialog_visible)
@@ -538,6 +548,7 @@ int main (int argc, char *argv[])
 	fntbrowser = new Font_Browser;
 	dlgMemoryDialog = Memory_Dialog();
 	dlgDisplayConfig = DisplayDialog();
+	dlgColorsDialog = ColorsDialog();
 
 	Fl::lock();
 
@@ -604,27 +615,22 @@ int main (int argc, char *argv[])
 
 	switch (progStatus.UIsize) {
 		case small_ui :
-			mainwindow->resize(
-				progStatus.mainX, progStatus.mainY,
-				mainwindow->w(), 150);//mainwindow->h());
-				grpInitializing->size(mainwindow->w(), mainwindow->h() - grpInitializing->y());
-				grpInitializing->redraw();
-				progress->position(progress->x(), grpInitializing->y() + grpInitializing->h()/2);
-				progress->redraw();
+			mainwindow->position(
+				progStatus.mainX, progStatus.mainY );
 			break;
 		case wide_ui :
 			mainwindow->resize(
-				progStatus.mainX, progStatus.mainY,
-				progStatus.mainW, btnVol->y() + btnVol->h() + 2);
+				progStatus.mainX, progStatus.mainY, progStatus.mainW, btnVol->y() + btnVol->h() + 2);
 			break;
 		case touch_ui :
 			mainwindow->resize(
-				progStatus.mainX, progStatus.mainY,
-				progStatus.mainW, TOUCH_MAINH);
+				progStatus.mainX, progStatus.mainY, progStatus.mainW, TOUCH_MAINH);
 		default :
 			break;
 	}
 	mainwindow->xclass(KNAME);
+
+	progStatus.UI_laststate();
 
 #if defined(__WIN32__)
 #  ifndef IDI_ICON
@@ -661,6 +667,8 @@ int main (int argc, char *argv[])
 
 	Fl::add_timeout(0.1, startup);
 
+	redraw_dialogs();
+
 	return Fl::run();
 
 }
@@ -695,7 +703,7 @@ void cb_xml_help(Fl_Menu_*, void*)
 bool PRIORITY = false;
 int parse_args(int argc, char **argv, int& idx)
 {
-	std::string helpstr =
+	static std::string helpstr =
 "Usage: \n\
   --help this help text\n\
   --version {-v}\n\
@@ -719,9 +727,13 @@ int parse_args(int argc, char **argv, int& idx)
 		exit(0);
 	}
 	if (!strcasecmp(argv[idx], "--version") || !strcasecmp(argv[idx], "-v")) {
-		std::string ver = "Version: ";
-		ver.append(VERSION).append("\n");
-		std::cout << ver;
+		static std::string ver = "Version: ";
+		ver.append(VERSION);
+#ifdef __WIN32__
+		fl_alert2("%s", ver.c_str());
+#else
+		std::cout << ver << std::endl;
+#endif
 		exit (0);
 	}
 	if (strcasecmp("--trace", argv[idx]) == 0) {
@@ -739,7 +751,11 @@ int parse_args(int argc, char **argv, int& idx)
 	}
 	if (strcasecmp("--xml-help", argv[idx]) == 0) {
 		std::string help = print_xmlhelp();
+#ifdef __WIN32__
+		fl_alert2("%s", help.c_str());
+#else
 		std::cout << help;
+#endif
 		exit(0);
 	}
 	if (strcasecmp("--test", argv[idx]) == 0) {
@@ -776,7 +792,7 @@ int parse_args(int argc, char **argv, int& idx)
 		idx++;
 		return 1;
 	}
-	if (strcasecmp("--config-dir", argv[idx]) == 0) {
+	if ((strcasecmp("--config-dir", argv[idx]) == 0) || (strcasecmp("-cd", argv[idx]) == 0)) {
 		RigHomeDir = argv[idx + 1];
 		if (RigHomeDir[RigHomeDir.length()-1] != '/')
 			RigHomeDir += '/';

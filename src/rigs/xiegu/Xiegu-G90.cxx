@@ -40,20 +40,20 @@ const char Xiegu_G90name_[] = "Xiegu-G90";
 // these are only defined in this file
 // undef'd at end of file
 
-#define NUM_MODES  5
+#define NUM_MODES  7
 
-//static int mode_bwA[NUM_MODES] = {-1,-1,-1,-1,-1};
-//static int mode_bwB[NUM_MODES] = {-1,-1,-1,-1,-1};
+//static int mode_bwA[NUM_MODES] = {-1,-1,-1,-1,-1,-1,-1};
+//static int mode_bwB[NUM_MODES] = {-1,-1,-1,-1,-1,-1,-1};
 
 enum {
-	LSB_g90, USB_g90, AM_g90, CW_g90, CWR_g90 };
+	LSB_g90, USB_g90, AM_g90, CW_g90, CWR_g90, UD_g90, LD_g90 };
 
 static std::vector<std::string>Xiegu_G90modes_;
 static const char *vXiegu_G90modes_[] = {
-"LSB", "USB", "AM", "CW", "CW-R"};
+"LSB", "USB", "AM", "CW", "CW-R", "U-D", "L-D"};
 
 static char Xiegu_G90_mode_type[] = {
-	'L', 'U', 'U', 'L', 'U', 'L' };
+	'L', 'U', 'U', 'L', 'U', 'U', 'L' };
 
 static const char Xiegu_G90_mode_nbr[] = {
 	0x00, // Select the LSB mode
@@ -61,11 +61,21 @@ static const char Xiegu_G90_mode_nbr[] = {
 	0x02, // Select the AM mode
 	0x03, // Select the CW mode
 	0x07, // Select the CW-R mode
+	0x04, // Select the U-D mode (special command)
+	0x05, // Select the L-D mode (special command)
 };
 
 static std::vector<std::string>Xiegu_G90_ssb_bws;
 static const char *vXiegu_G90_ssb_bws[] = { "N/A" };
 static int Xiegu_G90_vals_ssb_bws[] = { 1, WVALS_LIMIT };
+
+//----------------------------------------------------------------------
+static std::vector<std::string>Xiegu_G90_att_labels;
+static const char *vXiegu_G90_att_labels[] = { "ATT", "Att ON" };
+
+static std::vector<std::string>Xiegu_G90_pre_labels;
+static const char *vXiegu_G90_pre_labels[] = { "PRE", "Pre ON" };
+//----------------------------------------------------------------------
 
 struct bpair {Fl_Widget *widget; std::string lbl;};
 static bpair bpcomp;
@@ -102,6 +112,12 @@ void RIG_Xiegu_G90::initialize()
 	VECTOR (Xiegu_G90modes_, vXiegu_G90modes_);
 	VECTOR (Xiegu_G90_ssb_bws, vXiegu_G90_ssb_bws);
 
+	VECTOR (Xiegu_G90_att_labels, vXiegu_G90_att_labels);
+	att_labels_ = Xiegu_G90_att_labels;
+
+	VECTOR (Xiegu_G90_pre_labels, vXiegu_G90_pre_labels);
+	pre_labels_ = Xiegu_G90_pre_labels;
+
 	modes_ = Xiegu_G90modes_;
 	bandwidths_ = Xiegu_G90_ssb_bws;
 	bw_vals_ = Xiegu_G90_vals_ssb_bws;
@@ -134,15 +150,16 @@ RIG_Xiegu_G90::RIG_Xiegu_G90() {
 	_mode_type = Xiegu_G90_mode_type;
 	adjustCIV(defaultCIV);
 
+	serial_baudrate = BR19200;
+	stopbits = 1;
 	serial_retries = 2;
+	serial_write_delay = 0;
+	serial_post_write_delay = 50;
+	serial_timeout = 100;
 
-//	serial_write_delay = 0;
-//	serial_post_write_delay = 0;
-
-	serial_timeout = 50;
-	serial_echo = false;
+	serial_echo = true;
 	serial_rtscts = false;
-	serial_rtsplus = true;
+	serial_rtsplus = false;
 	serial_dtrplus = true;
 	serial_catptt = true;
 	serial_rtsptt = false;
@@ -174,7 +191,7 @@ RIG_Xiegu_G90::RIG_Xiegu_G90() {
 	has_volume_control = 
 	has_sql_control = 
 	has_noise_control = 
-	has_attenuator_control = 
+//	has_attenuator_control = 
 	has_preamp_control = 
 	has_ptt_control = 
 	has_agc_control = 
@@ -391,6 +408,48 @@ int RIG_Xiegu_G90::get_PTT()
 void RIG_Xiegu_G90::set_modeA(int val)
 {
 	A.imode = val;
+	// U-D and L-D modes use special command \x26
+	if (val == UD_g90) {
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd += '\x01';
+		cmd += '\x01';
+		cmd += '\x01';
+		cmd.append( post );
+		set_trace(1, "set mode A U-D");
+		waitFB("set mode A U-D");
+		isett("");
+		return;
+	}
+	if (val == LD_g90) {
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd += '\x01';
+		cmd += '\x01';
+		cmd.append( post );
+		set_trace(1, "set mode A L-D");
+		waitFB("set mode A L-D");
+		isett("");
+		return;
+	}
+	// If switching to regular USB/LSB, always disable data mode first to ensure it's off
+	if (val == USB_g90 || val == LSB_g90) {
+		// Always disable data mode when setting to regular USB/LSB
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd.append( post );
+		set_trace(1, "disable data mode A");
+		waitFB("disable data mode A");
+		isett("");
+	}
+	// Set the regular mode
 	cmd = pre_to;
 	cmd += '\x06';
 	cmd += Xiegu_G90_mode_nbr[val];
@@ -433,6 +492,37 @@ int RIG_Xiegu_G90::get_modeA()
 		return A.imode;
 	}
 
+	// Check if U-D or L-D mode is active
+	// Only check if we're in USB or LSB mode
+	if (md == USB_g90 || md == LSB_g90) {
+		// Query \x26 status to detect U-D/L-D modes
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd.append(post);
+		resp = pre_fm;
+		resp += '\x26';
+		resp += '\x00';
+		
+		get_trace(1, "get U-D/L-D status");
+		if (waitFOR(9, "get U-D/L-D status")) {
+			igett("");
+			p = replystr.rfind(resp);
+			if (p != std::string::npos && p + 8 < replystr.length()) {
+				// Check the response bytes that indicate U-D/L-D status
+				// Byte at p+6 should be 0x01 for U-D, 0x00 for L-D
+				// Also check that bytes p+7 and p+8 are 0x01 to confirm data mode is active
+				if (md == USB_g90 && replystr[p+6] == 0x01 && 
+				    replystr[p+7] == 0x01 && replystr[p+8] == 0x01) {
+					md = UD_g90;
+				} else if (md == LSB_g90 && replystr[p+6] == 0x00 && 
+				           replystr[p+7] == 0x01 && replystr[p+8] == 0x01) {
+					md = LD_g90;
+				}
+			}
+		}
+	}
+
 	A.imode = md;
 
 	return A.imode;
@@ -441,6 +531,48 @@ int RIG_Xiegu_G90::get_modeA()
 void RIG_Xiegu_G90::set_modeB(int val)
 {
 	B.imode = val;
+	// U-D and L-D modes use special command \x26
+	if (val == UD_g90) {
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd += '\x01';
+		cmd += '\x01';
+		cmd += '\x01';
+		cmd.append( post );
+		set_trace(1, "set mode B U-D");
+		waitFB("set mode B U-D");
+		isett("");
+		return;
+	}
+	if (val == LD_g90) {
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd += '\x01';
+		cmd += '\x01';
+		cmd.append( post );
+		set_trace(1, "set mode B L-D");
+		waitFB("set mode B L-D");
+		isett("");
+		return;
+	}
+	// If switching to regular USB/LSB, always disable data mode first to ensure it's off
+	if (val == USB_g90 || val == LSB_g90) {
+		// Always disable data mode when setting to regular USB/LSB
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd += '\x00';
+		cmd.append( post );
+		set_trace(1, "disable data mode B");
+		waitFB("disable data mode B");
+		isett("");
+	}
+	// Set the regular mode
 	cmd = pre_to;
 	cmd += '\x06';
 	cmd += Xiegu_G90_mode_nbr[val];
@@ -485,20 +617,54 @@ int RIG_Xiegu_G90::get_modeB()
 		return B.imode;
 	}
 
+	// Check if U-D or L-D mode is active
+	// Only check if we're in USB or LSB mode
+	if (md == USB_g90 || md == LSB_g90) {
+		// Query \x26 status to detect U-D/L-D modes
+		cmd = pre_to;
+		cmd += '\x26';
+		cmd += '\x00';
+		cmd.append(post);
+		resp = pre_fm;
+		resp += '\x26';
+		resp += '\x00';
+		
+		get_trace(1, "get U-D/L-D status");
+		if (waitFOR(9, "get U-D/L-D status")) {
+			igett("");
+			p = replystr.rfind(resp);
+			if (p != std::string::npos && p + 8 < replystr.length()) {
+				// Check the response bytes that indicate U-D/L-D status
+				// Byte at p+6 should be 0x01 for U-D, 0x00 for L-D
+				// Also check that bytes p+7 and p+8 are 0x01 to confirm data mode is active
+				if (md == USB_g90 && replystr[p+6] == 0x01 && 
+				    replystr[p+7] == 0x01 && replystr[p+8] == 0x01) {
+					md = UD_g90;
+				} else if (md == LSB_g90 && replystr[p+6] == 0x00 && 
+				           replystr[p+7] == 0x01 && replystr[p+8] == 0x01) {
+					md = LD_g90;
+				}
+			}
+		}
+	}
+
+	B.imode = md;
+
 	return B.imode;
 }
 
+/*
 void RIG_Xiegu_G90::set_attenuator(int val)
 {
    if (val) {
-		atten_level = 1;
+		atten_state = 1;
 	} else {
-		atten_level = 0;
+		atten_state = 0;
 	}
 
 	cmd = pre_to;
 	cmd += '\x11';
-	cmd += atten_level ? '\x01' : '\x00';
+	cmd += atten_state ? '\x01' : '\x00';
 	cmd.append( post );
 	set_trace(1, "set_attenuator()");
 	waitFB("set att");
@@ -517,13 +683,14 @@ int RIG_Xiegu_G90::get_attenuator()
 		igett("");
 		size_t p = replystr.rfind(resp);
 		if (replystr[p+5] == 0x00) {
-			atten_level = 0;
+			atten_state = 0;
 		} else {
-			atten_level = 1;
+			atten_state = 1;
 		}
 	}
-	return atten_level;
+	return atten_state;
 }
+*/
 
 void RIG_Xiegu_G90::set_preamp(int val)
 {
@@ -557,27 +724,9 @@ int RIG_Xiegu_G90::get_preamp()
 		igett("");
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos)
-			preamp_level = replystr[p+6];
+			preamp_state = replystr[p+6];
 	}
-	return preamp_level;
-}
-
-const char *RIG_Xiegu_G90::PRE_label()
-{
-	switch (preamp_level) {
-		case 0: default:
-			return "PRE"; break;
-		case 1:
-			return "ON"; break;
-	}
-	return "PRE";
-}
-
-const char *RIG_Xiegu_G90::ATT_label()
-{
-	if (atten_level)
-		return "ON";
-	return "ATT";
+	return preamp_state;
 }
 
 static int compon = 0;
@@ -633,8 +782,6 @@ static char hexchr(int val)
 	c = ((val / 10) << 4) + (val % 10);
 	return c;
 }
-
-struct meterpair {int mtr; float val;};
 
 static meterpair pwrtbl[] = { 
 { 0, 1 },
@@ -873,24 +1020,17 @@ int RIG_Xiegu_G90::get_smeter()
 	cmd = pre_to;
 	cmd.append(cstr);
 	cmd.append( post );
-	int mtr= 0;
-	get_trace(1, "get smeter");
-	if (waitFOR(8, "get smeter")) {
-		igett("");
+	int mtr= -1;
+	if (waitFOR(9, "get smeter")) {
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos) {
-			if (replystr[p + 7] == '\xFD') {
-				mtr = hexval(replystr[p + 6]);
-			} else {
-				mtr = 100 * hexval(replystr[p + 6]) + hexval(replystr[p + 7]);
-			}
-			if (mtr < 0) mtr = 0;
-			if (mtr > 241) mtr = 241;
 			size_t i = 0;
-			for (i = 0; i < sizeof(smtrtbl) / sizeof(meterpair) - 1; i++)
+			for (i = 0; i < sizeof(smtrtbl) / sizeof(*smtrtbl) - 1; i++)
 				if (mtr >= smtrtbl[i].mtr && mtr < smtrtbl[i+1].mtr)
 					break;
-			mtr = (int)ceil(smtrtbl[i].val + 
+			if (mtr < 0) mtr = 0;
+			if (mtr > 255) mtr = 255;
+			mtr = (int)ceil(smtrtbl[i].val +
 				(smtrtbl[i+1].val - smtrtbl[i].val)*(mtr - smtrtbl[i].mtr)/(smtrtbl[i+1].mtr - smtrtbl[i].mtr));
 			if (mtr > 100) mtr = 100;
 		}
@@ -918,24 +1058,17 @@ int RIG_Xiegu_G90::get_swr()
 	cmd.append(cstr);
 	cmd.append( post );
 	int mtr= -1;
-	get_trace(1, "get swr");
-	if (waitFOR(9, "get SWR")) 
-	{
-		igett("");
+	if (waitFOR(9, "get swr")) {
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos) {
-			if (replystr[p + 7] == '\xFD') {
-				mtr = hexval(replystr[p + 6]);
-			} else {
-				mtr = 100 * hexval(replystr[p + 6]) + hexval(replystr[p + 7]);
-			}
+			mtr = fm_bcd(replystr.substr(p+6), 3);
 			size_t i = 0;
-			for (i = 0; i < sizeof(swrtbl) / sizeof(meterpair) - 1; i++)
+			for (i = 0; i < sizeof(swrtbl) / sizeof(*swrtbl) - 1; i++)
 				if (mtr >= swrtbl[i].mtr && mtr < swrtbl[i+1].mtr)
 					break;
 			if (mtr < 0) mtr = 0;
 			if (mtr > 255) mtr = 255;
-			mtr = (int)ceil(swrtbl[i].val + 
+			mtr = (int)ceil(swrtbl[i].val +
 				(swrtbl[i+1].val - swrtbl[i].val)*(mtr - swrtbl[i].mtr)/(swrtbl[i+1].mtr - swrtbl[i].mtr));
 			if (mtr > 100) mtr = 100;
 		}
@@ -956,20 +1089,20 @@ void RIG_Xiegu_G90::set_noise(bool val)
 
 int RIG_Xiegu_G90::get_noise()
 {
+	int val = progStatus.noise;
 	std::string cstr = "\x16\x22";
 	std::string resp = pre_fm;
 	resp.append(cstr);
 	cmd = pre_to;
 	cmd.append(cstr);
 	cmd.append(post);
-	get_trace(1, "get noise");
 	if (waitFOR(8, "get noise")) {
-		igett("");
 		size_t p = replystr.rfind(resp);
-		if (p != std::string::npos)
-			return (replystr[p+6] ? 1 : 0);
+		if (p != std::string::npos) {
+			val = replystr[p+6];
+		}
 	}
-	return progStatus.noise;
+	return val;
 }
 
 void RIG_Xiegu_G90::get_band_selection(int v)
@@ -1024,7 +1157,6 @@ void RIG_Xiegu_G90::set_band_selection(int v)
 	set_trace(1, "set_band_selection()");
 }
 
-static int agcval = 0;
 int  RIG_Xiegu_G90::get_agc()
 {
 	cmd = pre_to;

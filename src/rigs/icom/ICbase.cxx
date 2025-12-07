@@ -31,6 +31,8 @@
 #include "serial.h"
 #include "support.h"
 
+#include "xmlrpc_rig.h"
+
 pthread_mutex_t command_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 //=============================================================================
@@ -59,6 +61,12 @@ void RIG_ICOM::checkresponse()
 bool RIG_ICOM::sendICcommand(std::string cmd, int nbr)
 {
 	guard_lock reply_lock(&mutex_replystr);
+
+	if (progStatus.xmlrpc_rig) {
+		respstr = xml_cat_string(cmd);
+//std::cout << "respstr: " << str2hex(respstr.c_str(), respstr.length()) << std::endl;
+		return respstr.length();
+	}
 
 	int ret = sendCommand(cmd);
 
@@ -99,7 +107,7 @@ void RIG_ICOM::ICtrace(std::string cmd, std::string hexstr)
 	rig_trace(2, cmd.c_str(), s1.c_str());
 }
 
-bool RIG_ICOM::waitFOR(size_t n, const char *sz, unsigned long timeout)
+bool RIG_ICOM::waitFOR(size_t n, const char *sz, ullint timeout)
 {
 	static char sztemp[200];
 	memset(sztemp, 0, 200);
@@ -119,58 +127,82 @@ bool RIG_ICOM::waitFOR(size_t n, const char *sz, unsigned long timeout)
 
 	replystr.clear();
 
-	if (progStatus.use_tcpip) {
-		send_to_remote(cmd);
-		MilliSleep(progStatus.tcpip_ping_delay);
-		retnbr = read_from_remote(replystr);
-		LOG_DEBUG ("%s: read %d bytes, %s", sz, retnbr, replystr.c_str());
-	} else {
-		if(!RigSerial->IsOpen()) {
-			LOG_DEBUG("TEST %s", sz);
-			return false;
-		}
-		RigSerial->FlushBuffer();
-		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
-
-		size_t tstart = zmsec();
-		size_t tout = tstart + timeout;
-		size_t pcheck = std::string::npos;
-		size_t peor = std::string::npos;
-
-		std::string tempstr;
-		int nret;
-
-		while ( zmsec() < tout ) {
-			tempstr.clear();
-			nret = RigSerial->ReadBuffer(
-				tempstr, 
-				n + (progStatus.serial_echo ? cmd.length() : 0), 
-				check, 
-				eor);
-			replystr.append(tempstr);
-			retnbr += nret;
-
-			if (replystr.rfind(bad) != std::string::npos)
-				return false;
-			pcheck = replystr.rfind(check);
-			peor = replystr.rfind(eor);
-
-			if ((pcheck != std::string::npos) && 
-				(peor != std::string::npos) &&
-				(peor > pcheck) )
-				return true;
-			MilliSleep(1);
-		}
-
+	if (progStatus.xmlrpc_rig) {
+		replystr = xml_cat_string(cmd);
+		return replystr.length();
 	}
 
+	ullint tstart = 0;
+	ullint tout = 0;
+	size_t pcheck = 0;
+	size_t peor = 0;
+
+	if(!progStatus.use_tcpip && !RigSerial->IsOpen()) {
+		LOG_DEBUG("TEST %s", sz);
+		return false;
+	}
+	   if (progStatus.use_tcpip) {
+		send_to_remote(cmd);
+	   }
+	   else {
+   		RigSerial->FlushBuffer();
+	  	RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+	   }
+
+	tstart = zmsec();
+	tout = tstart + timeout;
+	pcheck = std::string::npos;
+	peor = std::string::npos;
+
+	std::string tempstr;
+	int nret = 0;
+
+	while ( zmsec() < tout ) {
+		tempstr.clear();
+		if (progStatus.use_tcpip) {
+			read_from_remote(tempstr);
+		}
+		else {
+			nret = RigSerial->ReadBuffer(
+				tempstr, 
+				n,
+				check, 
+				eor);
+		}
+		replystr.append(tempstr);
+		retnbr += nret;
+
+		if (replystr.rfind(bad) != std::string::npos) {
+			LOG_ERROR("%s: BAD response; %s", sz, str2hex(replystr.c_str(), replystr.length()));
+			return false;
+		}
+		pcheck = replystr.rfind(check);
+		peor = replystr.rfind(eor);
+
+		if ((pcheck != std::string::npos) && 
+			(peor != std::string::npos) &&
+			(peor > pcheck) ) {
+			LOG_DEBUG("%s: read %d bytes in %d msec, %s", 
+					sz,
+					retnbr,
+					(int)(zmsec() - tstart), 
+					str2hex(replystr.c_str(), replystr.length()));
+			return true;
+		}
+		MilliSleep(1);
+	}
+
+	LOG_ERROR("%s: FAILED in %d msec; %s", 
+			sz,
+			(int)(zmsec() - tstart),
+			str2hex(replystr.c_str(), replystr.length()));
 	return false;
 }
 
 // waitFB - This function sends the command in the 'cmd' member string (via 'waitFOR'),
 //          specifying the number of bytes in the expected resposne.  'waitFOR' already
 //          knows the construction of the response message so this seems superfluous.
-bool RIG_ICOM::waitFB(const char *sz, unsigned long timeout)
+bool RIG_ICOM::waitFB(const char *sz, ullint timeout)
 {
 #if SERIAL_DEBUG
 fprintf(serlog, "waitFB\n");

@@ -96,6 +96,10 @@ static const char *vvarwidths[] = {
 "  500", "  200" };
 
 //------------------------------------------------------------------------------
+static std::vector<std::string>XCVR_nr_labels;
+static const char *vXCVR_nr_labels[] = { "NR", "NR 1", "NR 2" };
+//------------------------------------------------------------------------------
+
 static GUI rig_widgets[]= {
 	{ (Fl_Widget *)btnVol,        2, 125,  50 }, // 0
 	{ (Fl_Widget *)sldrVOLUME,   54, 125, 156 }, // 1
@@ -130,6 +134,9 @@ void RIG_PowerSDR::initialize()
 	VECTOR (PowerSDR_CAT_CW, vPowerSDR_CAT_CW);
 	VECTOR (varwidths, vvarwidths);
 
+	VECTOR (XCVR_nr_labels, vXCVR_nr_labels);
+	nr_labels_ = XCVR_nr_labels;
+
 	modes_ = PowerSDRmodes_;
 	bandwidths_ = PowerSDR_empty;
 
@@ -156,13 +163,13 @@ void RIG_PowerSDR::initialize()
 // get current noise reduction values for NR1 and NR2
 	std::string current_nr;
 	cmd = "ZZNR;";
-	wait_char(';', 6, 100, "read current NR", ASC);
+	waitN(6, 100, "read current NR", ASC);
 	gett("get ZZNR");
 	size_t p = replystr.rfind("RL");
 	if (p != std::string::npos)
 		_nrval1 = atoi(&replystr[p+2]);
 	cmd = "ZZNS;";
-	wait_char(';', 6, 100, "read current NR", ASC);
+	waitN(6, 100, "read current NR", ASC);
 	int nrval2=0;
 	if (p != std::string::npos)
 		nrval2 = atoi(&replystr[p+2]);
@@ -211,7 +218,7 @@ RIG_PowerSDR::RIG_PowerSDR() {
 	can_change_alt_vfo = true;
 
 	//has_dsp_controls = true;
-    has_voltmeter = true;
+//    has_voltmeter = true; // re-enable when Thetis fixes this
 	has_power_out = true;
 	has_swr_control = true;
 	has_alc_control =
@@ -242,9 +249,9 @@ RIG_PowerSDR::RIG_PowerSDR() {
 	precision = 1;
 	ndigits = 9;
 
-	att_level = 0;
+	atten_state = 0;
 //	preamp_level = 0;
-	_noise_reduction_level = 0;
+	nr_state = 0;
 	_nrval1 = 2;
 	_nrval2 = 4;
 
@@ -284,9 +291,10 @@ int RIG_PowerSDR::get_smeter()
 	else
 		cmd = "ZZSM1;";
 	get_trace(1, "get_smeter");
-	ret = wait_char(';', 9, 100, "get smeter", ASC);
+	ret = waitN(9, 100, "get smeter", ASC);
 	gett("");
-	if (ret == 9) {
+	//if (ret == 9) {
+	{
 		size_t p = replystr.rfind("SM");
 		if (p != std::string::npos) {
 			smtr = fm_decimal(replystr.substr(p+3),3);
@@ -314,7 +322,7 @@ int RIG_PowerSDR::get_power_out()
 
 	cmd = "ZZRM5;";
 	get_trace(1, "get_power_out");
-	ret = wait_char(';', 11, 100, "get power", ASC);
+	ret = wait_string("ZZRM5", 11);
 	gett("");
 	if (ret < 9) return 0;
 
@@ -329,7 +337,7 @@ double RIG_PowerSDR::get_power_control()
 	int pctrl = 0;
 	cmd = "PC;";
 	get_trace(1, "get_power_control");
-	ret = wait_char(';', 6, 100, "get pout", ASC);
+	ret = wait_string("PC", 6);
 	gett("");
 	if (ret == 6) {
 		size_t p = replystr.rfind("PC");
@@ -340,46 +348,61 @@ double RIG_PowerSDR::get_power_control()
 	return pctrl;
 }
 
-struct meterpair {float mtr; float val;};
-
 // Table entries below correspond to SWR readings of 1.1, 1.5, 2.0, 2.5, 3.0 and infinity.
 // Values are also tweaked to fit the display of the SWR meter.
 
-
 static meterpair swr_tbl[] = {
     {1.0, 0},
-    {1.5, 10.5 },
+    {1.5, 12.0 },
     {2.0, 23.0 },
     {2.5, 35.0 },
     {3.0, 48.0 },
-    {10.0, 100.0 } 
+    {5.0, 100.0 } 
 };
+
+float interpolateVal(float mtr) {
+    int n = sizeof(swr_tbl) / sizeof(swr_tbl[0]);
+
+    // Handle edge cases
+    if (mtr <= swr_tbl[0].mtr) return swr_tbl[0].val;
+    if (mtr >= swr_tbl[n - 1].mtr) return swr_tbl[n - 1].val;
+
+    // Search for the interval mtr falls in
+    for (int i = 0; i < n - 1; i++) {
+        if (mtr >= swr_tbl[i].mtr && mtr <= swr_tbl[i + 1].mtr) {
+            // Linear interpolation formula
+            float diff_mtr = swr_tbl[i + 1].mtr - swr_tbl[i].mtr;
+            float diff_val = swr_tbl[i + 1].val - swr_tbl[i].val;
+            float fraction = (mtr - swr_tbl[i].mtr) / diff_mtr;
+            return swr_tbl[i].val + fraction * diff_val;
+        }
+    }
+
+    // In case mtr doesn't fall within the defined intervals
+    return 0;
+}
 
 int RIG_PowerSDR::get_swr()
 {
-	double mtr = 0;
+	static int mtr = 0;
+	static double swr=0;
+ 
+	if (!ptt_) return mtr; // return last value if ptt is not on
 
 	cmd = "ZZRM8;";
 	get_trace(1, "get_swr");
-	ret = wait_char(';', 13, 100, "get SWR", ASC);
+	ret = wait_string("ZZRM8", 13);
 	gett("");
-    // Response is ZZRM86.1 : 1; 
-    // What's the 2nd part?
-	if(sscanf(&replystr[0], "ZZRM8%lf", &mtr)!=1)
+	// Response is ZZRM86.1 : 1;
+	// What's the 2nd part?
+	if(sscanf(&replystr[0], "ZZRM8%lf", &swr)!=1)
 	{
-		return 3;
+		return mtr;
 	}
-    size_t i = 0;
-    for (i = 0; i < sizeof(swr_tbl) / sizeof(meterpair) - 1; i++)
-            if (mtr >= swr_tbl[i].mtr && mtr < swr_tbl[i+1].mtr)
-                    break;
-    if (mtr > 19) mtr = 19;
-    mtr = (int)round(swr_tbl[i].val +
-            (swr_tbl[i+1].val - swr_tbl[i].val)*(mtr - swr_tbl[i].mtr)/(swr_tbl[i+1].mtr - swr_tbl[i].mtr));
-    if (mtr > 100) mtr = 100;
+	mtr = round(interpolateVal(swr));
 
 	std::stringstream str;
-	str << "swr mtr=" << mtr;
+	str << " swr=" << swr << " mtr=" << mtr;
 	trace(2, __func__, str.str().c_str());
 	return mtr;
 }
@@ -389,12 +412,13 @@ int RIG_PowerSDR::get_alc()
 	double alc = 0;
 	cmd = "ZZRM4;";
 	get_trace(1, "get_alc");
-	ret = wait_char(';', 12, 100, "get ALC", ASC);
+	ret = wait_string("ZZRM4", 12);
     gett("alc");
 	showresp(WARN, ASC, "get alc", cmd, replystr);
 	if (sscanf(&replystr[0], "ZZRM4%lf", &alc) != 1) alc=0;
-    alc=fabs(alc)*2;
-    if (alc > 50) alc = 50;
+    alc=(alc)*(100.0/40.0); // 0-40dB scale
+    if (alc < 0) alc = 0;
+    else if (alc > 100) alc = 100;
 	return alc;
 }
 
@@ -473,7 +497,7 @@ int RIG_PowerSDR::get_preamp()
 	std::stringstream str;
 	sendCommand(cmd);
 	get_trace(1, "get_preamp");
-	ret = wait_char(';', 6, 100, "get PRE", ASC);
+	ret = wait_string("ZZPA", 6);
 	gett("");
 	if (ret == 6) {
 		size_t p = replystr.rfind("PA");
@@ -500,7 +524,7 @@ int RIG_PowerSDR::set_widths(int val)
 	cmd += ';';
 
 	set_trace(1, "bandwidths:");
-	wait_char(';', 187, 1000, "bandwidths", 187);
+	wait_string("ZZMN", 187);
 	sett("");
 
 	bool fill_widths = false;
@@ -612,7 +636,7 @@ int RIG_PowerSDR::get_modeA()
 	if (tuning()) return A.imode;
 	cmd = "ZZMD;";
 	get_trace(1, "get_modeA");
-	ret = wait_char(';', 7, 100, "get mode A", 7);
+	ret = wait_string("ZZMD",  7);
 	gett("");
 	if (ret == 7) {
 		size_t p = replystr.rfind("MD");
@@ -653,7 +677,7 @@ int RIG_PowerSDR::get_modeB()
 	if (tuning()) return B.imode;
 	cmd = "ZZMD;";
 	get_trace(1, "get_modeB");
-	ret = wait_char(';', 7, 100, "get mode B", ASC);
+	ret = wait_string("ZZMD", 7);
 	gett("");
 	if (ret == 7) {
 		size_t p = replystr.rfind("MD");
@@ -736,7 +760,7 @@ int RIG_PowerSDR::get_bwA()
 	else if (A.imode == LSB || A.imode == USB) {
 		cmd = "ZZFI;";
 		get_trace(1, "get_bw SSB");
-		ret = wait_char(';', 7, 100, "get ZZFI", ASC);
+		ret = wait_string("ZZFI", 7);
 		gett("");
 		if (ret == 7) {
 			p = replystr.rfind("ZZFI");
@@ -753,7 +777,7 @@ int RIG_PowerSDR::get_bwA()
 	else if (A.imode == CWL || A.imode == CWU) {
 		cmd = "ZZFI;";
 		get_trace(1, "get_bw CW");
-		ret = wait_char(';', 7, 100, "get ZZFI", ASC);
+		ret = wait_string("ZZFI", 7);
 		gett("");
 		if (ret == 7) {
 			p = replystr.rfind("ZZFI");
@@ -770,7 +794,7 @@ int RIG_PowerSDR::get_bwA()
 	else if (A.imode == DIGU || A.imode == DIGL) {
 		cmd = "ZZFI;";
 		get_trace(1, "get_bw DIGI");
-		ret = wait_char(';', 7, 100, "get ZZFI", ASC);
+		ret = wait_string("ZZFI", 7);
 		gett("");
 		if (ret == 7) {
 			p = replystr.rfind("ZZFI");
@@ -787,7 +811,7 @@ int RIG_PowerSDR::get_bwA()
 	else if (A.imode == AM || A.imode == SAM || A.imode == DSB) {
 		cmd = "ZZFI;";
 		get_trace(1, "get_bw AM");
-		ret = wait_char(';', 7, 100, "get ZZFI", ASC);
+		ret = wait_string("ZZFI", 7);
 		gett("");
 		if (ret == 7) {
 			p = replystr.rfind("ZZFI");
@@ -861,7 +885,7 @@ bool  RIG_PowerSDR::get_notch(int &val)
 	bool ison = false;
 	cmd = "BC;";
 	get_trace(1, "get_notch");
-	ret = wait_char(';', 4, 100, "get notch on/off", ASC);
+	ret = wait_string("BC", 4);
 	gett("");
 	if (ret == 4) {
 		size_t p = replystr.rfind("BC");
@@ -870,7 +894,7 @@ bool  RIG_PowerSDR::get_notch(int &val)
 				ison = true;
 				cmd = "BP;";
 				get_trace(1, "get_notch_val");
-				ret = wait_char(';', 6, 100, "get notch val", ASC);
+				ret = wait_string("BP", 6);
 				gett("");
 				if (ret == 6) {
 					p = replystr.rfind("BP");
@@ -903,7 +927,7 @@ int  RIG_PowerSDR::get_auto_notch()
 	int anotch = 0;
 	cmd = "NT;";
 	get_trace(1, "get_auto_notch");
-	ret = wait_char(';', 4, 100, "get auto notch", ASC);
+	ret = wait_string("NT", 4);
 	gett("");
 	if (ret == 4) {
 		size_t p = replystr.rfind("NT");
@@ -926,7 +950,7 @@ void RIG_PowerSDR::set_noise(bool on)
 int RIG_PowerSDR::get_noise()
 {
     cmd = "ZZNA;";
-    int ret = wait_char(';', 6, 100, "get Noise Blanker", ASC);
+    int ret = wait_string("ZZNA", 6);
     if (ret < 6) return progStatus.noise;
     size_t p = replystr.rfind("NA");
     if (p == std::string::npos) return progStatus.noise;
@@ -938,17 +962,17 @@ void RIG_PowerSDR::set_noise_reduction(int val)
 	if (val == -1) {
 		return;
 	}
-	_noise_reduction_level = val;
-	if (_noise_reduction_level == 0) {
-		nr_label("ZZNR0", 0);
-	} else if (_noise_reduction_level == 1) {
-		nr_label("ZZNR1", 1);
+	nr_state = val;
+	if (nr_state == 0) {
+		noise_reduction_label("NR", 0);
+	} else if (nr_state == 1) {
+		noise_reduction_label("NR 1", 1);
 	} else {
-		nr_label("???", 2);
+		noise_reduction_label("NR ??", 2);
 		return;
 	}
 	cmd.assign("ZZNR");
-	cmd += '0' + _noise_reduction_level;
+	cmd += '0' + nr_state;
 	cmd += ';';
 	sendCommand (cmd);
 	showresp(WARN, ASC, "SET noise reduction", cmd, "");
@@ -960,28 +984,26 @@ int  RIG_PowerSDR::get_noise_reduction()
 	cmd = rsp = "ZZNR";
 	cmd.append(";");
 	get_trace(1, "get_noise_reduction");
-	ret = wait_char(';', 6, 100, "GET noise reduction", ASC);
+	ret = wait_string("ZZNR", 6);
 	gett("");
 	if (ret == 6) {
 		size_t p = replystr.rfind(rsp);
-		if (p == std::string::npos) return _noise_reduction_level;
-		_noise_reduction_level = replystr[p+4] - '0';
+		if (p == std::string::npos) return nr_state;
+		nr_state = replystr[p+4] - '0';
 	}
 
-	if (_noise_reduction_level == 1) {
-		nr_label("NR", 1);
-	} else if (_noise_reduction_level == 2) {
-		nr_label("NR2", 2);
+	if (nr_state == 1) {
+		noise_reduction_label("NR 1", 1);
 	} else {
-		nr_label("NR", 0);
+		noise_reduction_label("NR", 0);
 	}
-	return _noise_reduction_level;
+	return nr_state;
 }
 
 void RIG_PowerSDR::set_noise_reduction_val(int val)
 {
-	if (_noise_reduction_level == 0) return;
-	if (_noise_reduction_level == 1) _nrval1 = val;
+	if (nr_state == 0) return;
+	if (nr_state == 1) _nrval1 = val;
 	else _nrval2 = val;
 
 	cmd.assign("NR").append(to_decimal(val, 2)).append(";");
@@ -993,22 +1015,22 @@ void RIG_PowerSDR::set_noise_reduction_val(int val)
 int  RIG_PowerSDR::get_noise_reduction_val()
 {
 	int nrval = 0;
-	if (_noise_reduction_level == 0) return 0;
+	if (nr_state == 0) return 0;
 	int val = progStatus.noise_reduction_val;
 	cmd = rsp = "ZZNR";
 	cmd.append(";");
 	get_trace(1, "get_noise_reduction_val");
-	ret = wait_char(';', 5, 100, "GET noise reduction val", ASC);
+	ret = wait_string("ZZNR", 5);
 	gett("");
 	if (ret == 5) {
 		size_t p = replystr.rfind(rsp);
 		if (p == std::string::npos) {
-			nrval = (_noise_reduction_level == 1 ? _nrval1 : _nrval2);
+			nrval = (nr_state == 1 ? _nrval1 : _nrval2);
 			return nrval;
 		}
 		val = atoi(&replystr[p+2]);
 	}
-	if (_noise_reduction_level == 1) _nrval1 = val;
+	if (nr_state == 1) _nrval1 = val;
 	else _nrval2 = val;
 
 	return val;
@@ -1039,7 +1061,7 @@ int RIG_PowerSDR::get_tune()
 	cmd = rsp = "ZZTU";
 	cmd += ';';
 	get_trace(1, "get_tune");
-	ret = wait_char(';', 6, 100, "get tune", ASC);
+	ret = wait_string("ZZTU", 6);
 	gett("");
 
 	size_t p = replystr.rfind(rsp);
@@ -1065,7 +1087,7 @@ int  RIG_PowerSDR::get_rf_gain()
 	int rfg = 120;
 	char sign;
 	get_trace(1, "get_rf_gain");
-	ret = wait_char(';', 9, 100, "get rf gain", ASC);
+	ret = wait_string("ZZAR", 9);
 	gett("");
 	if (ret == 9) {
 		size_t p = replystr.rfind("ZZAR");
@@ -1100,7 +1122,7 @@ int RIG_PowerSDR::get_mic_gain()
 	int mgain = 0;
 	cmd = "ZZMG;";
 	get_trace(1, "get_mic_gain");
-	ret = wait_char(';', 8, 100, "get mic", ASC);
+	ret = wait_string( "ZZMG", 8);
 	gett("");
 	if (ret == 8) {
 		size_t p = replystr.rfind("MG");
@@ -1131,7 +1153,7 @@ int RIG_PowerSDR::get_PTT()
 {
 	cmd = "ZZTX;";
 	get_trace(1, "get_PTT");
-	ret = wait_char(';', 6, 100, "get PTT", ASC);
+	ret = wait_string( "ZZTX", 6);
 	gett("");
 	if (ret < 6) return ptt_;
 	ptt_ = (replystr[4] == '1');
@@ -1141,7 +1163,7 @@ int RIG_PowerSDR::get_PTT()
 bool RIG_PowerSDR::tuning()
 {
 	cmd = "ZZTU;";
-	if (wait_char(';', 6, 100, "tuning?", ASC) == 6) {
+	if (wait_string( "ZZTU", 6) == 6) {
 		if (replystr[4] == '1') return true;
 	}
 	return false;
@@ -1161,7 +1183,7 @@ int RIG_PowerSDR::get_split()
 {
 	cmd = "ZZSP;";
 	get_trace(1, "get_split");
-	ret = wait_char(';', 6, 100, "get split", ASC);
+	ret = wait_string( "ZZSP", 6);
 	gett("");
 	if (ret < 6) return split;
 	split = (replystr[4] == '1');
@@ -1182,7 +1204,7 @@ int  RIG_PowerSDR::get_squelch()
 	int sq = 0;
 	cmd = "ZZSQ;";
 	get_trace(1, "get_squelch");
-	ret = wait_char(';', 8, 100, "get squelch", ASC);
+	ret = waitN(8, 100, "get squelch", ASC);
 	gett("");
 	if (ret == 8) {
 		size_t p = replystr.rfind("ZZSQ");
@@ -1201,13 +1223,11 @@ void RIG_PowerSDR::get_squelch_min_max_step(int &min, int &max, int &step)
 	step = 4;
 }
 
-static int agcval = 1;
-
 int  RIG_PowerSDR::get_agc()
 {
 	cmd = "GT;";
 	get_trace(1, "get_agc");
-	ret = wait_char(';', 6, 100, "GET agc val", ASC);
+	ret = wait_string( "GT", 6);
 	gett("");
 	size_t p = replystr.rfind("GT");
 	if (p == std::string::npos) return agcval;
@@ -1252,7 +1272,7 @@ double RIG_PowerSDR::get_voltmeter()
         cmd.assign("ZZRV;");
         sendCommand(cmd);
     	get_trace(1, "get_voltmeter");
-    	ret = wait_char(';', 8, 100, "GET agc val", ASC);
+    	ret = wait_string( "ZZRV", 8);
     }
     if (ret == 8)
     {
@@ -1283,9 +1303,9 @@ double RIG_PowerSDR::get_idd()
     {
         cmd.assign("ZZRV;");
         sendCommand(cmd);
-	    get_trace(1, "get_voltmeter");
-	    ret = wait_char(';', 8, 100, "GET agc val", ASC);
-        gett("idd");
+	    get_trace(1, "get_idd");
+	    ret = wait_string( "ZZRV", 8);
+        gett("");
     }
     if (ret == 8)
     {

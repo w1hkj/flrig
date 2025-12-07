@@ -135,6 +135,7 @@ public:
 	int  get_power_out(void);
 	int  get_swr(void);
 	int  get_alc(void);
+	double get_idd(void);
 
 	double get_voltmeter(void);
 
@@ -153,9 +154,6 @@ public:
 	void set_attenuator(int val);
 	int  get_attenuator();
 	int  next_attenuator();
-
-	const char * PRE_label();
-	const char * ATT_label();
 
 	void set_noise(bool val);
 	int  get_noise();

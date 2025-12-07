@@ -35,6 +35,7 @@
 #include "debug.h"
 #include "trace.h"
 #include "rig_io.h"
+#include "status.h"
 
 #include "rigpanel.h"
 
@@ -46,12 +47,25 @@ enum {DT_BINARY, DT_STRING};
 enum {SERIAL, TCPIP, TCI};
 
 extern const char *szNORIG;
+
 extern std::vector<std::string>vNOMODES;
 extern std::vector<std::string>vNOBWS;
 extern std::vector<std::string>vDSPLO;
 extern std::vector<std::string>vDSPHI;
+
+extern std::vector<std::string>vAGC_LABELS;
+extern std::vector<std::string>vATT_LABELS;
+extern std::vector<std::string>vPRE_LABELS;
+extern std::vector<std::string>vNB_LABELS;
+extern std::vector<std::string>vNR_LABELS;
+extern std::vector<std::string>vBK_LABELS;
+extern std::vector<std::string>v60M_LABELS;
+extern std::vector<std::string>vAN_LABELS;
+
 extern const char *szdsptooltip;
 extern const char *szbtnlabel;
+
+struct meterpair {float mtr; float val;};
 
 struct XCVR_STATE {
 	unsigned long long freq;
@@ -169,12 +183,23 @@ public:
 	static std::vector<std::string>& modes_;// = vNOMODES;
 	static std::vector<std::string>& bandwidths_;// = vNOBWS;
 	static std::vector<std::string>& dsp_SL;// = vDSPLO;
+
 	const char *  SL_tooltip;
 	const char *  SL_label;
 	static std::vector<std::string>& dsp_SH;// = vDSPHI;
 	const char *  SH_tooltip;
 	const char *  SH_label;
 	const int  * bw_vals_;
+
+// other labeled control values
+	static std::vector<std::string>& agc_labels_;
+	static std::vector<std::string>& att_labels_;
+	static std::vector<std::string>& pre_labels_;
+	static std::vector<std::string>& nb_labels_;
+	static std::vector<std::string>& nr_labels_;
+	static std::vector<std::string>& bk_labels_;
+	static std::vector<std::string>& m60_labels_;
+	static std::vector<std::string>& an_labels_;
 
 	GUI *widgets;
 
@@ -236,8 +261,16 @@ public:
 	int  if_shift_step;
 	int  if_shift_mid;
 
-	int  atten_level;
-	int  preamp_level;
+	int agcval;
+	int atten_state;
+	int preamp_state;
+	int nb_state;
+	int	nb_level;
+	int nr_state;
+	int nr_level;
+	int bk_state;
+	int an_level;
+	int m60_level;
 
 	int  rTONE;  // index into szTONES, PL_tones arrar of receive PL tones
 	int  tTONE;
@@ -253,7 +286,6 @@ public:
 	bool has_volume_control;
 	bool has_mode_control;
 	bool has_bandwidth_control;
-	bool has_int_bandwidth_control;
 	bool has_dsp_controls;
 	bool has_FILTER;
 	bool has_micgain_control;
@@ -361,7 +393,7 @@ public:
 	rigbase();
 	virtual ~rigbase(){}
 
-	virtual void initialize() {}
+	virtual void initialize();
 	virtual void post_initialize() {}
 	virtual void shutdown() {}
 
@@ -398,9 +430,19 @@ public:
 	virtual int  get_bwB_val() { return bwB_val; }
 	virtual int  adjust_bandwidth(int m) {return 0;}
 	virtual int  def_bandwidth(int m) {return 0;}
+
 	virtual std::vector<std::string>&bwtable(int m) {return vNOBWS;}
 	virtual std::vector<std::string>&lotable(int m) {return vDSPLO;}
 	virtual std::vector<std::string>&hitable(int m) {return vDSPHI;}
+
+	virtual std::vector<std::string>&agctable(int m) {return vAGC_LABELS;}
+	virtual std::vector<std::string>&atttable(int m) {return vATT_LABELS;}
+	virtual std::vector<std::string>&pretable(int m) {return vPRE_LABELS;}
+	virtual std::vector<std::string>&nbtable(int m)  {return vNB_LABELS;}
+	virtual std::vector<std::string>&nrtable(int m)  {return vNR_LABELS;}
+	virtual std::vector<std::string>&bktable(int m)  {return vBK_LABELS;}
+	virtual std::vector<std::string>&m60table(int m) {return v60M_LABELS;}
+	virtual std::vector<std::string>&antable(int m)  {return vAN_LABELS;}
 
 	virtual const char *FILT(int val) { return "1"; }
 	virtual const char *nextFILT() { return "1";}
@@ -424,7 +466,6 @@ public:
 
 	virtual int  get_agc() { return 0; }
 	virtual int  incr_agc() { return 0;}
-	virtual const char *agc_label() { return "";}
 	virtual int  agc_val() { return 0; }
 
 	virtual int  get_smeter(void) {return -1;}
@@ -439,6 +480,63 @@ public:
 
 	virtual double  get_voltmeter(void) { return -1; }
 
+	virtual const char *agc_label() { 
+		try {
+			return agc_labels_.at(agcval).c_str();
+		} catch (...) {
+			return "AGC";
+		}
+	}
+	virtual const char *att_label() {
+		try {
+			 return att_labels_.at(atten_state).c_str();
+		} catch (...) {
+			return "ATT";
+		}
+	}
+	virtual const char *pre_label() {
+		try {
+			 return pre_labels_.at(preamp_state).c_str();
+		} catch (...) {
+			return "PRE";
+		}
+	}
+	virtual const char *nb_label() {
+		try {
+			 return nb_labels_.at(nb_state).c_str();
+		} catch (...) {
+			return "NB";
+		}
+	}
+	virtual const char *nr_label() {
+		try {
+			 return nr_labels_.at(nr_state).c_str();
+		} catch (...) {
+			return "NR";
+		}
+	}
+	virtual const char *bk_label() {
+		try {
+			 return bk_labels_.at(bk_state).c_str();
+		} catch (...) {
+			return "BK";
+		}
+	}
+	virtual const char *m60_label() {
+		try {
+			 return m60_labels_.at(m60_level).c_str();
+		} catch (...) {
+			return "";
+		}
+	}
+	virtual const char *an_label() {
+		try {
+			 return an_labels_.at(an_level).c_str();
+		} catch (...) {
+			return "AN";
+		}
+	}
+
 int po_, po_val;
 int pmax;
 	virtual double get_power_control(void) {return po_;}
@@ -451,31 +549,32 @@ int vl_;
 	virtual int  get_volume_control() {return vl_;}
 	virtual void get_vol_min_max_step(int &min, int &max, int &step) {
 		min = 0; max = 100; step = 1; }
+	virtual void get_vol_min_max_step(double &min, double &max, double &step) {
+		min = 0; max = 100; step = 1; }
 
 int ptt_;
 int tune_;
 	virtual void set_PTT_control(int val) {ptt_ = val;}
 	virtual int  get_PTT() {return ptt_;}
+	virtual void tune_rig() {}
 	virtual void tune_rig(int how) {}
 	virtual int  get_tune() { return tune_; }
 
-	virtual void set_attenuator(int val) {atten_level = val;}
+	virtual void set_attenuator(int val) {atten_state = val;}
 	virtual int  next_attenuator() { 
-		if (atten_level == 0) atten_level = 1;
-		else atten_level = 0;
-		return atten_level;
+		if (atten_state == 0) atten_state = 1;
+		else atten_state = 0;
+		return atten_state;
 	}
-	virtual int  get_attenuator() {return atten_level;}
-	virtual const char *ATT_label() { return "ATT"; }
+	virtual int  get_attenuator() {return atten_state;}
 
-	virtual void set_preamp(int val) {preamp_level = val;}
+	virtual void set_preamp(int val) {preamp_state = val;}
 	virtual int  next_preamp() { 
-		if (preamp_level == 0) preamp_level = 1;
-		else preamp_level = 0;
-		return preamp_level;
+		if (preamp_state == 0) preamp_state = 1;
+		else preamp_state = 0;
+		return preamp_state;
 	}
-	virtual int  get_preamp() {return preamp_level;}
-	virtual const char *PRE_label() { return "PRE"; }
+	virtual int  get_preamp() {return preamp_state;}
 
 // CTCSS tones / offset
 	virtual void set_tones(int tx_tone, int rx_tone) { return; }
@@ -495,13 +594,16 @@ int no_, noval_;
 	virtual bool get_notch(int &val) {val = noval_; return no_;}
 	virtual void get_notch_min_max_step(int &min, int &max, int &step) {
 		min = 0; max = 100; step = 1; }
+	virtual void get_notch_min_max_step(double &min, double &max, double &step) {
+		min = 0; max = 100; step = 1; }
 
-int nb_, nbval_;
-	virtual void set_noise(bool on) {nb_ = on;}
-	virtual int  get_noise(){return nb_;}
-	virtual void set_nb_level(int val) {nbval_ = val;}
-	virtual int  get_nb_level() { return nbval_; }
+	virtual void set_noise(bool on) {nb_state = on;}
+	virtual int  get_noise(){return nb_state;}
+	virtual void set_nb_level(int val) {nb_level = val;}
+	virtual int  get_nb_level() { return nb_level; }
 	virtual void get_nb_min_max_step(int &min, int &max, int &step) {
+		min = 0; max = 100; step = 1; }
+	virtual void get_nb_min_max_step(double &min, double &max, double &step) {
 		min = 0; max = 100; step = 1; }
 
 int nr_, nrval_;
@@ -510,6 +612,8 @@ int nr_, nrval_;
 	virtual void set_noise_reduction_val(int val) {nrval_ = val;}
 	virtual int  get_noise_reduction_val() {return nrval_;}
 	virtual void get_nr_min_max_step(int &min, int &max, int &step) {
+		min = 0; max = 100; step = 1; }
+	virtual void get_nr_min_max_step(double &min, double &max, double &step) {
 		min = 0; max = 100; step = 1; }
 
 	virtual void set_pbt_inner(int val) {}
@@ -523,6 +627,9 @@ int mcval_;
 	virtual int  get_mic_gain() {return mcval_;}
 	virtual void get_mic_min_max_step(int &min, int &max, int &step) {
 		min = 0; max = 100; step = 1; }
+	virtual void get_mic_min_max_step(double &min, double &max, double &step) {
+		min = 0; max = 100; step = 1; }
+
 	virtual void set_mic_line(int val) {}
 
 int sqval_;
@@ -530,12 +637,16 @@ int sqval_;
 	virtual int  get_squelch() {return sqval_;}
 	virtual void get_squelch_min_max_step(int &min, int &max, int &step) {
 		min = 0; max = 100; step = 1; }
+	virtual void get_squelch_min_max_step(double &min, double &max, double &step) {
+		min = 0; max = 100; step = 1; }
 
 int rfg_;
 	virtual void set_rf_gain(int val) {rfg_ = val;}
 	virtual int  get_rf_gain() {return rfg_;}
 	virtual void get_rf_min_max_step(int &min, int &max, int &step) {
 		min = 0; max = 100; step = 1; }
+	virtual void get_rf_min_max_step(double &min, double &max, double &step) {
+		min = 0.0; max = 100.0; step = 1.0; }
 
 	virtual const char * get_modename_(int n){
 		try {
@@ -562,10 +673,14 @@ int ritval_;
 	virtual int  getRit() {return ritval_;}
 	virtual void get_RIT_min_max_step(int &min, int &max, int &step) {
 		min = -100; max = 100; step = 1; }
+	virtual void get_RIT_min_max_step(double &min, double &max, double &step) {
+		min = -100; max = 100; step = 1; }
 
 	virtual void setXit(int v) { XitFreq = v;}
 	virtual int  getXit() {return XitFreq;}
 	virtual void get_XIT_min_max_step(int &min, int &max, int &step) {
+		min = -100; max = 100; step = 1; }
+	virtual void get_XIT_min_max_step(double &min, double &max, double &step) {
 		min = -100; max = 100; step = 1; }
 
 int bfo_;
@@ -583,11 +698,14 @@ double vfo_;
 	virtual void set_line_out() {}
 	virtual int  get_line_out() { return 100; }
 	virtual void set_agc_level() {}
+	virtual void set_agc_level(int) {}
 
 	virtual void set_cw_weight() {}
+	virtual int  get_cw_weight() {return progStatus.cw_weight;}
 	virtual void get_cw_weight_min_max_step(double &min, double &max, double &step) {
 		min = 2.5; max = 4.5; step = 0.1; } // default for FT950/FT450D
 	virtual void set_cw_wpm() {}
+	virtual int  get_cw_wpm() {return progStatus.cw_wpm;}
 	virtual void get_cw_wpm_min_max(int &min, int &max) {
 		min = 5; max = 50; } // default for FT950/FT450D
 	virtual void enable_keyer() {}
@@ -603,21 +721,39 @@ double vfo_;
 		min = 30; max = 3000; step = 10; } // default for FT950/FT450D
 
 	virtual void set_cw_vol() {}
+	virtual int  get_cw_vol() { return progStatus.cw_vol; }
+	virtual void get_cw_vol_min_max_step(int &min, int &max, int &step) {
+		min = 0; max = 100; step = 1; } // default for FT950/FT450D
+	virtual void get_cw_vol_min_max_step(double &min, double &max, double &step) {
+		min = 0; max = 100; step = 1; } // default for FT950/FT450D
+
+	virtual void set_spot_onoff() {}
 	virtual bool set_cw_spot() {return false;}
 	virtual void set_cw_spot_tone() {}
+	virtual int  get_cw_spot_tone() { return progStatus.cw_spot_tone; }
 	virtual void get_cw_spot_tone_min_max_step(int &min, int &max, int &step) {
 		min = 300; max = 1050; step = 50; } // default for FT950/FT450D
-	virtual void set_spot_onoff() {}
+	virtual void get_cw_spot_tone_min_max_step(double &min, double &max, double &step) {
+		min = 300; max = 1050; step = 50; } // default for FT950/FT450D
+
 	virtual void set_vox_onoff() {}
 	virtual void set_vox_gain() {}
+
 	virtual void get_vox_gain_min_max_step(int &min, int &max, int &step) {
+		min = 0; max = 100; step = 1; } // default for FT950/FT450D
+	virtual void get_vox_gain_min_max_step(double &min, double &max, double &step) {
 		min = 0; max = 100; step = 1; } // default for FT950/FT450D
 	virtual void set_vox_anti() {}
 	virtual void get_vox_anti_min_max_step(int &min, int &max, int &step) {
 		min = 0; max = 100; step = 1; } // default for FT950/FT450D
+	virtual void get_vox_anti_min_max_step(double &min, double &max, double &step) {
+		min = 0; max = 100; step = 1; } // default for FT950/FT450D
 	virtual void set_vox_hang() {}
 	virtual void get_vox_hang_min_max_step(int &min, int &max, int &step) {
 		min = 30; max = 3000; step = 10; } // default for FT950/FT450D
+	virtual void get_vox_hang_min_max_step(double &min, double &max, double &step) {
+		min = 30; max = 3000; step = 10; } // default for FT950/FT450D
+
 	virtual void set_vox_on_dataport() {}
 	virtual void set_mon_vol() {}
 	virtual void set_squelch_level() {}
@@ -625,6 +761,9 @@ double vfo_;
 	virtual void get_compression(int &on, int &val) { on = 0; val = 0; }
 	virtual void get_comp_min_max_step(int &min, int &max, int &step) {
 		min = 0; max = 100; step = 1; }
+	virtual void get_comp_min_max_step(double &min, double &max, double &step) {
+		min = 0; max = 100; step = 1; }
+
 	virtual void set_auto_notch(int v) {}
 	virtual int  get_auto_notch() {return 0;}
 	virtual void tuner_bypass() {}
@@ -664,6 +803,8 @@ double vfo_;
 	int waitN(int n, int timeout, const char *, int pr = HEX);
 	int wait_char(int ch, int n, int timeout, const char *, int pr = HEX);
 	int wait_crlf(std::string, std::string, int nr = 20, int timeout = 100, int pr = ASC);
+	int wait_string(std::string sz, int nr, int timeout = 100, int pr = ASC);
+	int waitfor(int nr, int timeout = 100, int pr = ASC);
 
 // IC-7610
 	virtual void set_digi_sel(bool) {}
@@ -714,10 +855,10 @@ double vfo_;
 
 // date/time synchronize
 	virtual void sync_date(char *dt) {
-		printf("Synchronize date to: %s\n", dt);
+//		printf("Synchronize date to: %s\n", dt);
 	}
 	virtual void sync_clock(char *tm) {
-		printf("Sychronize time to: %s\n", tm);
+//		printf("Sychronize time to: %s\n", tm);
 	}
 
 // QCX+ menu system
@@ -727,5 +868,23 @@ double vfo_;
 extern rigbase *rigs[];
 
 extern char bcdval[];
+
+struct PAIR { double p1; double p2; };
+#define define_PAIR(a) (sizeof(a) / sizeof(*a)), a
+
+class PAIRS {
+private:
+	size_t nbr;
+	std::vector<PAIR> pairs;
+public:
+	PAIRS(size_t num, const PAIR table[]) {
+		pairs.clear();
+		nbr = num;
+		for (size_t n = 0; n < nbr; n++)
+			pairs.push_back(table[n]);
+	}
+	~PAIRS() {};
+	double value(double val);
+};
 
 #endif

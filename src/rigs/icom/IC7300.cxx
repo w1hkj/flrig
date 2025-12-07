@@ -42,11 +42,11 @@ const char IC7300name_[] = "IC-7300";
 #define NUM_FILTERS 3
 #define NUM_MODES  12
 
-static int mode_filterA[NUM_MODES] = {1,1,1,1,1,1,1,1,1,1,1,1};
-static int mode_filterB[NUM_MODES] = {1,1,1,1,1,1,1,1,1,1,1,1};
+static int mode_filterA[NUM_MODES] = {1,1,1,1,1, 1,1,1,1,1, 1,1};
+static int mode_filterB[NUM_MODES] = {1,1,1,1,1, 1,1,1,1,1, 1,1};
 
-static int mode_bwA[NUM_MODES] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
-static int mode_bwB[NUM_MODES] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+static int mode_bwA[NUM_MODES] = {-1,-1,-1,-1,-1, -1,-1,-1,-1,-1, -1,-1};
+static int mode_bwB[NUM_MODES] = {-1,-1,-1,-1,-1, -1,-1,-1,-1,-1, -1,-1};
 
 static const char *szfilter[NUM_FILTERS] = {"1", "2", "3"};
 
@@ -61,6 +61,21 @@ static const char *vIC7300modes_[] =
 	"LSB", "USB", "AM", "FM",
 	"CW", "CW-R", "RTTY", "RTTY-R",
 	"LSB-D", "USB-D", "AM-D", "FM-D"};
+
+//static void show_filter_bws()
+//{
+//	std::cout << "     FL: ";
+//	std::cout << vIC7300modes_[FM7300] << ":" << mode_filterA[FM7300] << ", ";
+//	std::cout << vIC7300modes_[USB7300] << ":" << mode_filterA[USB7300] << ", ";
+//	std::cout << vIC7300modes_[USBD7300] << ":" << mode_filterA[USBD7300] << ", ";
+//	std::cout << std::endl;
+//
+//	std::cout << "     BW: ";
+//	std::cout << vIC7300modes_[FM7300] << ":" << mode_bwA[FM7300] << ", ";
+//	std::cout << vIC7300modes_[USB7300] << ":" << mode_bwA[USB7300] << ", ";
+//	std::cout << vIC7300modes_[USBD7300] << ":" << mode_bwA[USBD7300] << ", ";
+//	std::cout << std::endl;
+//}
 
 char IC7300_mode_type[] = {
 	'L', 'U', 'U', 'U',
@@ -105,20 +120,40 @@ static const char *vIC7300_am_bws[] =
 "200",   "400",  "600",  "800", "1000", "1200", "1400", "1600", "1800", "2000",
 "2200", "2400", "2600", "2800", "3000", "3200", "3400", "3600", "3800", "4000",
 "4200", "4400", "4600", "4800", "5000", "5200", "5400", "5600", "5800", "6000",
-"6200", "6400", "6600", "6800", "7000", "7300", "7400", "7300", "7800", "8000",
+"6200", "6400", "6600", "6800", "7000", "7200", "7400", "7600", "7800", "8000",
 "8200", "8400", "8600", "8800", "9000", "9200", "9400", "9600", "9800", "10000" };
 static int IC7300_bw_vals_AM[] = {
  0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
 10,11,12,13,14,15,16,17,18,19,
 20,21,22,23,24,25,26,27,28,29,
 30,31,32,33,34,35,36,37,38,39,
-40,41,42,43,44,45,46,47,48,49
+40,41,42,43,44,45,46,47,48,49,
+50,
 WVALS_LIMIT};
 
 static std::vector<std::string>IC7300_fm_bws;
 static const char *vIC7300_fm_bws[] =
-{ "FIXED" };
-static int IC7300_bw_vals_FM[] = { 1, WVALS_LIMIT};
+{ "7000", "10000", "15000" };
+static int IC7300_bw_vals_FM[] = { 0, 1, 2, WVALS_LIMIT};
+
+static std::vector<std::string>IC7300_agc_labels;
+static const char *vIC7300_agc_labels[] = {"AGC", "FST", "MED", "SLO"};
+
+static std::vector<std::string>IC7300_att_labels;
+static const char *vIC7300_att_labels[] = {"ATT", "20 dB"};
+
+static std::vector<std::string>IC7300_pre_labels;
+static const char *vIC7300_pre_labels[] = {"PRE", "Amp 1", "Amp 2"};
+
+static std::vector<std::string>IC7300_bk_labels;
+static const char *vIC7300_bk_labels[] = {"BK-IN", "SEMI", "FULL"};
+
+// use generic
+static std::vector<std::string>IC7300_an_labels;
+static const char *vIC7300_an_labels[] = {"AN", "AN on"};
+
+static std::vector<std::string>IC7300_nb_labels;
+static const char *vIC7300_nb_labels[] = {"NB", "NB on"};
 
 static GUI IC7300_widgets[]= {
 	{ btnVol,        2, 125,  50 },	//0
@@ -146,6 +181,24 @@ void RIG_IC7300::initialize()
 	VECTOR (IC7300_rtty_bws, vIC7300_rtty_bws);
 	VECTOR (IC7300_am_bws, vIC7300_am_bws);
 	VECTOR (IC7300_fm_bws, vIC7300_fm_bws);
+
+	VECTOR (IC7300_agc_labels, vIC7300_agc_labels);
+	agc_labels_ = IC7300_agc_labels;
+
+	VECTOR (IC7300_att_labels, vIC7300_att_labels);
+	att_labels_ = IC7300_att_labels;
+
+	VECTOR (IC7300_pre_labels, vIC7300_pre_labels);
+	pre_labels_ = IC7300_pre_labels;
+
+	VECTOR (IC7300_bk_labels, vIC7300_bk_labels);
+	bk_labels_  = IC7300_bk_labels;
+
+	VECTOR (IC7300_nb_labels, vIC7300_nb_labels);
+	nb_labels_  = IC7300_nb_labels;
+
+	VECTOR (IC7300_an_labels, vIC7300_an_labels);
+	an_labels_  = IC7300_an_labels;
 
 	name_ = IC7300name_;
 	modes_ = IC7300modes_;
@@ -193,8 +246,8 @@ RIG_IC7300::RIG_IC7300() {
 	serial_baudrate = BR115200;
 	stopbits = 1;
 	serial_retries = 2;
-//	serial_write_delay = 0;
-//	serial_post_write_delay = 0;
+	serial_write_delay = 0;
+	serial_post_write_delay = 0;
 	serial_timeout = 50;
 	serial_echo = true;
 	serial_rtscts = false;
@@ -369,7 +422,7 @@ void RIG_IC7300::set_xcvr_auto_on()
 	cmd.append(post);
 	RigSerial->failed(0);
 
-	if (waitFOR(8, "get ID") == false) {
+	if (waitFOR(8, "get ID", 100) == false) {
 		cmd.clear();
 		int fes[] = { 2, 2, 2, 3, 7, 13, 25, 50, 75, 150, 150, 150 };
 		if (progStatus.serial_baudrate >= 0 && progStatus.serial_baudrate <= 11) {
@@ -377,32 +430,38 @@ void RIG_IC7300::set_xcvr_auto_on()
 		}
 		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
 
+		std::string tempbuf;
+		RigSerial->ReadBuffer(tempbuf, 150);
+
 		cmd.assign(pre_to);
 		cmd += '\x18'; cmd += '\x01';
-//		set_trace(1, "power_on()");
 		cmd.append(post);
 		RigSerial->failed(0);
 
-		set_trace(1, "power ON");
-		if (waitFB("Power ON")) {
-			seth();
+		if ( waitFB("Power ON", 100) ) {
+// 5 second delay
+			for (size_t n = 0; n < 50; n++) {
+				Fl::awake();
+				MilliSleep(100);
+				update_progress(2 * n);
+			}
+			update_progress(0);
 			xcvr_is_on = true;
 			cmd = pre_to; cmd += '\x19'; cmd += '\x00';
 			get_trace(1, "getID()");
 			cmd.append(post);
 			int i = 0;
-			for (i = 0; i < 100; i++) { // 10 second total timeout
+			for (i = 0; i < 50; i++) { // 5 second total timeout
 				if (waitFOR(8, "get ID", 100) == true) {
 					RigSerial->failed(0);
+					update_progress(0);
 					return;
 				}
-				update_progress(i / 2);
+				update_progress(2 * i);
 				Fl::awake();
 			}
-			RigSerial->failed(0);
-			return;
 		}
-
+		update_progress(0);
 		set_trace(1, "power_ON failed");
 		RigSerial->failed(1);
 		xcvr_is_on = false;
@@ -596,6 +655,7 @@ void RIG_IC7300::set_vfoB (unsigned long long freq)
 //                |                08 - RTTY-R
 //                |___________selected vfo, 00 - active, 01 - inactive
 
+bool changed = false;
 int RIG_IC7300::get_modeA()
 {
 	int md = 0;
@@ -636,6 +696,12 @@ int RIG_IC7300::get_modeA()
 			if (A.filter > 0 && A.filter < 4)
 				mode_filterA[A.imode] = A.filter;
 		}
+//if (changed) {
+//std::cout << "get_modeA " << str2hex(replystr.c_str(), replystr.length()) << std::endl;
+//show_filter_bws();
+//std::cout << std::endl;
+//changed = false;
+//}
 	}
 
 end_wait_modeA:
@@ -692,6 +758,17 @@ void RIG_IC7300::set_modeA(int val)
 	set_trace(1, "set mode A");
 	waitFB("set mode A");
 	seth();
+
+	A.filter = mode_filterA[A.imode];
+	if (A.imode == FM7300 || A.imode == FMD7300) 
+		A.iBW = 3 - A.filter;
+	else
+		A.iBW = mode_bwA[A.imode];
+
+//std::cout << std::endl;
+//std::cout << "set_modeA: " << vIC7300modes_[val] << std::endl;
+//show_filter_bws();
+//changed = true;
 }
 
 int RIG_IC7300::get_modeB()
@@ -731,6 +808,12 @@ int RIG_IC7300::get_modeB()
 			}
 			B.filter = replystr[p+8];
 		}
+//if (changed) {
+//std::cout << "get_modeB " << str2hex(replystr.c_str(), replystr.length()) << std::endl;
+//show_filter_bws();
+//std::cout << std::endl;
+//changed = false;
+//}
 	}
 
 end_wait_modeB:
@@ -787,6 +870,18 @@ void RIG_IC7300::set_modeB(int val)
 	set_trace(1, "set mode B");
 	waitFB("set mode B");
 	seth();
+
+	B.filter = mode_filterB[B.imode];
+	if (B.imode == FM7300 || B.imode == FMD7300) 
+		B.iBW = 3 - B.filter; // FM, FM-D
+	else
+		B.iBW = mode_bwB[B.imode];
+
+//std::cout << std::endl;
+//std::cout << "set_modeB: " << vIC7300modes_[val] << std::endl;
+//show_filter_bws();
+//changed = true;
+
 }
 
 int RIG_IC7300::get_FILT(int mode)
@@ -797,11 +892,10 @@ int RIG_IC7300::get_FILT(int mode)
 
 void RIG_IC7300::set_FILT(int filter)
 {
-	if (filter < 1 || filter > 3)
-		return;
-
 	if (inuse == onB) {
 		B.filter = filter;
+		if (B.imode == FM7300 || B.imode == FMD7300)
+			mode_bwA[B.imode] = 3 - filter;
 		mode_filterB[B.imode] = filter;
 		cmd.assign(pre_to);
 		cmd += '\x26';
@@ -817,6 +911,8 @@ void RIG_IC7300::set_FILT(int filter)
 		seth();
 	} else {
 		A.filter = filter;
+		if (A.imode == FM7300 || A.imode == FMD7300)
+			mode_bwA[A.imode] = 3 - filter;
 		mode_filterA[A.imode] = filter;
 		cmd.assign(pre_to);
 		cmd += '\x26';
@@ -832,6 +928,10 @@ void RIG_IC7300::set_FILT(int filter)
 		seth();
 
 	}
+
+//std::cout << "set_FILT: " << filter << std::endl;
+//show_filter_bws();
+
 }
 
 const char *RIG_IC7300::FILT(int val)
@@ -843,11 +943,15 @@ const char *RIG_IC7300::FILT(int val)
 
 const char * RIG_IC7300::nextFILT()
 {
-	int val = A.filter;
-	if (inuse == onB) val = B.filter;
+	int val = (inuse == onB) ? B.filter : A.filter;
 	val++;
 	if (val > 3) val = 1;
+
+//std::cout << "nextFILT() " << val << std::endl;
+
 	set_FILT(val);
+//std::cout << "set to: " << szfilter[val - 1] << std::endl;
+
 	return szfilter[val - 1];
 }
 
@@ -947,7 +1051,9 @@ int RIG_IC7300::get_split()
 
 int RIG_IC7300::get_bwA()
 {
-	if (A.imode == 3 || A.imode == 11) return 0; // FM, FM-D
+	if (A.imode == FM7300 || A.imode == FMD7300) {
+		return (mode_bwA[A.imode] = 3 - mode_filterA[A.imode]);
+	}
 
 	int current_vfo = inuse;
 	if (current_vfo == onB) selectA();
@@ -979,9 +1085,12 @@ int RIG_IC7300::get_bwA()
 
 void RIG_IC7300::set_bwA(int val)
 {
-//	set_trace(1, "set_bwA()");
-
-	if (A.imode == 3 || A.imode == 11) return; // FM, FM-D
+	if (A.imode == FM7300 || A.imode == FMD7300) {
+//std::cout << "set_bwA(" << val << ")" << std::endl;
+		set_FILT(3 - val);
+		A.iBW = val;
+		return; // FM, FM-D
+	}
 
 	A.iBW = val;
 
@@ -1006,7 +1115,10 @@ void RIG_IC7300::set_bwA(int val)
 
 int RIG_IC7300::get_bwB()
 {
-	if (B.imode == 3 || B.imode == 11) return 0; // FM, FM-D
+	if (B.imode == FM7300 || B.imode == FMD7300) {
+		return (mode_bwB[B.imode] = 3 - mode_filterB[B.imode]);
+	}
+
 
 	int current_vfo = inuse;
 	if (current_vfo == onA) selectB();
@@ -1038,8 +1150,14 @@ int RIG_IC7300::get_bwB()
 
 void RIG_IC7300::set_bwB(int val)
 {
-//	set_trace(1, "set_bwB()");
-	if (B.imode == 3 || B.imode == 11) return; // FM, FM-D
+	if (B.imode == FM7300 || B.imode == FMD7300) {
+//std::cout << "set_bwB(" << val << ")" << std::endl;
+		set_FILT(3 - val);
+		return; // FM, FM-D
+	}
+
+
+
 	B.iBW = val;
 
 	int current_vfo = inuse;
@@ -1329,12 +1447,15 @@ void RIG_IC7300::set_break_in()
 
 	cmd.assign(pre_to).append("\x16\x47");
 
-	switch (progStatus.break_in) {
-		case 2: cmd += '\x02'; break_in_label("FULL"); break;
-		case 1: cmd += '\x01'; break_in_label("SEMI");  break;
+	bk_state = progStatus.break_in;
+	switch (bk_state) {
+		case 2: cmd += '\x02'; break;
+		case 1: cmd += '\x01'; break;
 		case 0:
-		default: cmd += '\x00'; break_in_label("BK-IN");
+		default: cmd += '\x00';
 	}
+	break_in_label( bk_label() );
+
 	cmd.append(post);
 	set_trace(1, "set QSK");
 	waitFB("SET break-in");
@@ -1354,10 +1475,8 @@ int RIG_IC7300::get_break_in()
 	if (ret) {
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos) {
-			progStatus.break_in = replystr[p+6];
-			if (progStatus.break_in == 0) break_in_label("qsk");
-			else  if (progStatus.break_in == 1) break_in_label("SEMI");
-			else  break_in_label("FULL");
+			bk_state = progStatus.break_in = replystr[p+6];
+			break_in_label( bk_label() );
 		}
 	}
 	return progStatus.break_in;
@@ -1581,9 +1700,7 @@ double RIG_IC7300::get_voltmeter()
 	return -1;
 }
 
-struct pwrpair {int mtr; float pwr;};
-
-static pwrpair pwrtbl[] = { 
+static meterpair pwrtbl[] = { 
 {0, 0},
 {2, 0.5},
 {3, 1.1},
@@ -1634,21 +1751,19 @@ int RIG_IC7300::get_power_out(void)
 			for (i = 0; i < sizeof(pwrtbl) / sizeof(*pwrtbl) - 1; i++)
 				if (mtr >= pwrtbl[i].mtr && mtr < pwrtbl[i+1].mtr)
 					break;
-			val = (int)ceil(pwrtbl[i].pwr + 
-				(pwrtbl[i+1].pwr - pwrtbl[i].pwr)*(mtr - pwrtbl[i].mtr)/(pwrtbl[i+1].mtr - pwrtbl[i].mtr));
+			val = (int)ceil(pwrtbl[i].val + 
+				(pwrtbl[i+1].val - pwrtbl[i].val)*(mtr - pwrtbl[i].mtr)/(pwrtbl[i+1].mtr - pwrtbl[i].mtr));
 			if (val > 100) val = 100;
 		}
 	}
 	return val;
 }
 
-struct swrpair {int mtr; float swr;};
-
 // Table entries below correspond to SWR readings of 1.1, 1.5, 2.0, 2.5, 3.0 and infinity.
 // Values are also tweaked to fit the display of the SWR meter.
 
 
-static swrpair swrtbl[] = { 
+static meterpair swrtbl[] = { 
 	{0, 0.0},
 	{48, 10.5},
 	{80, 23.0}, 
@@ -1676,13 +1791,13 @@ int RIG_IC7300::get_swr(void)
 		if (p != std::string::npos) {
 			mtr = fm_bcd(replystr.substr(p+6), 3);
 			size_t i = 0;
-			for (i = 0; i < sizeof(swrtbl) / sizeof(swrpair) - 1; i++)
+			for (i = 0; i < sizeof(swrtbl) / sizeof(*swrtbl) - 1; i++)
 				if (mtr >= swrtbl[i].mtr && mtr < swrtbl[i+1].mtr)
 					break;
 			if (mtr < 0) mtr = 0;
 			if (mtr > 255) mtr = 255;
-			mtr = (int)ceil(swrtbl[i].swr + 
-				(swrtbl[i+1].swr - swrtbl[i].swr)*(mtr - swrtbl[i].mtr)/(swrtbl[i+1].mtr - swrtbl[i].mtr));
+			mtr = (int)ceil(swrtbl[i].val + 
+				(swrtbl[i+1].val - swrtbl[i].val)*(mtr - swrtbl[i].mtr)/(swrtbl[i+1].mtr - swrtbl[i].mtr));
 
 			if (mtr > 100) mtr = 100;
 		}
@@ -1777,24 +1892,11 @@ void RIG_IC7300::get_rf_min_max_step(double &min, double &max, double &step)
 	min = 0; max = 100; step = 1;
 }
 
-const char *RIG_IC7300::PRE_label()
-{
-	switch (preamp_level) {
-		case 0: default:
-			return "PRE"; break;
-		case 1:
-			return "Amp 1"; break;
-		case 2:
-			return "Amp 2"; break;
-	}
-	return "PRE";
-}
-
 int RIG_IC7300::next_preamp()
 {
-	if (atten_level == 1)
-		return preamp_level;
-	switch (preamp_level) {
+	if (atten_state == 1)
+		return preamp_state;
+	switch (preamp_state) {
 		case 0: return 1;
 		case 1: return 2;
 		
@@ -1806,7 +1908,7 @@ int RIG_IC7300::next_preamp()
 void RIG_IC7300::set_preamp(int val)
 {
 	if (val) {
-		atten_level = 0;
+		atten_state = 0;
 	}
 
 	cmd = pre_to;
@@ -1816,8 +1918,8 @@ void RIG_IC7300::set_preamp(int val)
 	cmd += (unsigned char)val;
 	cmd.append( post );
 	set_trace(1, "set_preamp");
-	waitFB(	(preamp_level == 0) ? "set Preamp OFF" :
-			(preamp_level == 1) ? "set Preamp Level 1" :
+	waitFB(	(preamp_state == 0) ? "set Preamp OFF" :
+			(preamp_state == 1) ? "set Preamp Level 1" :
 			"set Preamp Level 2");
 	seth();
 	int tries = 50;
@@ -1843,30 +1945,24 @@ int RIG_IC7300::get_preamp()
 	if (ret) {
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos) {
-			preamp_level = replystr[p+6];
+			preamp_state = replystr[p+6];
 		}
 	}
-	return preamp_level;
-}
-
-const char *RIG_IC7300::ATT_label()
-{
-	if (atten_level == 1) return "20 dB";
-	return "ATT";
+	return preamp_state;
 }
 
 void RIG_IC7300::set_attenuator(int val)
 {
 	if (val) {
-		atten_level = 1;
-		preamp_level = 0;
+		atten_state = 1;
+		preamp_state = 0;
 	} else {
-		atten_level = 0;
+		atten_state = 0;
 	}
 
 	cmd = pre_to;
 	cmd += '\x11';
-	cmd += atten_level ? '\x20' : '\x00';
+	cmd += atten_state ? '\x20' : '\x00';
 	cmd.append( post );
 	set_trace(1, "set attenuator");
 	waitFB("set att");
@@ -1875,7 +1971,7 @@ void RIG_IC7300::set_attenuator(int val)
 
 int RIG_IC7300::next_attenuator()
 {
-	if (atten_level) return 0;
+	if (atten_state) return 0;
 	return 1;
 }
 
@@ -1895,13 +1991,13 @@ int RIG_IC7300::get_attenuator()
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos) {
 			if (replystr[p+5] == 0x20) {
-				atten_level = 1;
+				atten_state = 1;
 			} else {
-				atten_level = 0;
+				atten_state = 0;
 			}
 		}
 	}
-	return atten_level;
+	return atten_state;
 }
 
 void RIG_IC7300::set_noise(bool val)
@@ -1917,7 +2013,7 @@ void RIG_IC7300::set_noise(bool val)
 
 int RIG_IC7300::get_noise()
 {
-	int val = progStatus.noise;
+	nb_state = progStatus.noise;
 	std::string cstr = "\x16\x22";
 	std::string resp = pre_fm;
 	resp.append(cstr);
@@ -1925,17 +2021,17 @@ int RIG_IC7300::get_noise()
 	cmd.append(cstr);
 	cmd.append(post);
 
-	get_trace(1, "get_noice()");
+	get_trace(1, "get_noise()");
 	ret = waitFOR(8, "get noise");
 	geth();
 
 	if (ret) {
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos) {
-			val = replystr[p+6];
+			nb_state = replystr[p+6];
 		}
 	}
-	return val;
+	return nb_state;
 }
 
 void RIG_IC7300::set_nb_level(int val)
@@ -1944,6 +2040,7 @@ void RIG_IC7300::set_nb_level(int val)
 	cmd.append("\x14\x12");
 	cmd.append(bcd255(val));
 	cmd.append( post );
+	noise_blanker_label( val ? "NB on" : "NB", val);
 	set_trace(1, "set nb level");
 	waitFB("set NB level");
 	seth();
@@ -1951,7 +2048,7 @@ void RIG_IC7300::set_nb_level(int val)
 
 int  RIG_IC7300::get_nb_level()
 {
-	int val = progStatus.nb_level;
+	nb_level = progStatus.nb_level;
 	std::string cstr = "\x14\x12";
 	std::string resp = pre_fm;
 	resp.append(cstr);
@@ -1966,13 +2063,14 @@ int  RIG_IC7300::get_nb_level()
 	if (ret) {
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos)
-			val = num100(replystr.substr(p+6));
+			nb_level = num100(replystr.substr(p+6));
 	}
-	return val;
+	return nb_level;
 }
 
 void RIG_IC7300::set_noise_reduction(int val)
 {
+	nr_level = progStatus.noise_reduction = val;
 	cmd = pre_to;
 	cmd.append("\x16\x40");
 	cmd += val ? 1 : 0;
@@ -1980,6 +2078,7 @@ void RIG_IC7300::set_noise_reduction(int val)
 	set_trace(1, "set noise reduction");
 	waitFB("set NR");
 	seth();
+	noise_reduction_label( "NR", val);
 }
 
 int RIG_IC7300::get_noise_reduction()
@@ -2000,7 +2099,7 @@ int RIG_IC7300::get_noise_reduction()
 		if (p != std::string::npos)
 			return (replystr[p+6] ? 1 : 0);
 	}
-	return progStatus.noise_reduction;
+	return nr_level = progStatus.noise_reduction;
 }
 
 /*
@@ -2093,6 +2192,7 @@ int  RIG_IC7300::get_squelch()
 
 void RIG_IC7300::set_auto_notch(int val)
 {
+	progStatus.auto_notch = an_level = val;
 	cmd = pre_to;
 	cmd += '\x16';
 	cmd += '\x41';
@@ -2101,6 +2201,7 @@ void RIG_IC7300::set_auto_notch(int val)
 	set_trace(1, "set auto notch");
 	waitFB("set AN");
 	seth();
+	auto_notch_label(an_label(), an_level ? true : false);
 }
 
 int RIG_IC7300::get_auto_notch()
@@ -2119,13 +2220,8 @@ int RIG_IC7300::get_auto_notch()
 	if (ret) {
 		size_t p = replystr.rfind(resp);
 		if (p != std::string::npos) {
-			if (replystr[p+6] == 0x01) {
-				auto_notch_label("AN", true);
-				return true;
-			} else {
-				auto_notch_label("AN", false);
-				return false;
-			}
+			progStatus.auto_notch = an_level = replystr[p+6];
+			auto_notch_label(an_label(), an_level ? true : false);
 		}
 	}
 	return progStatus.auto_notch;
@@ -2260,7 +2356,7 @@ void RIG_IC7300::get_notch_min_max_step(int &min, int &max, int &step)
 			break;
 	}
 }
-static int agcval = 3;
+
 int  RIG_IC7300::get_agc()
 {
 	std::string cstr = "\x16\x12";
@@ -2293,13 +2389,6 @@ int RIG_IC7300::incr_agc()
 	waitFB("set AGC");
 	seth();
 	return agcval;
-}
-
-
-static const char *agcstrs[] = {"AGC", "FST", "MED", "SLO"};
-const char *RIG_IC7300::agc_label()
-{
-	return agcstrs[agcval];
 }
 
 int  RIG_IC7300::agc_val()
@@ -2520,27 +2609,5 @@ void RIG_IC7300::set_band_selection(int v)
 	seth();
 }
 
-/*
-
-rn - register number 1/2/3
-f5..f1 - frequency BCD reverse
-mo - mode
-fi - filter #
-fg flags: x01 use Tx tone, x02 use Rx tone, x10 data mode
-t1..t3 - tx tone BCD fwd
-r1..r3 - rx tone BCD fwd
-
-FE FE 94 E0 1A 01 05 01 FD 
-
-FE FE E0 94 1A 01 
-05 
-01 
-00 00 07 14 00 
-01 
-03
-10 
-00 10 00
-00 08 85 
-FD
-
-*/
+#undef NUM_FILTERS
+#undef NUM_MODES

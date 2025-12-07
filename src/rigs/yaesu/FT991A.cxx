@@ -41,7 +41,7 @@ static const char FT991A_mode_chr[] =  { '1', '2', '3', '4', '5', '6', '7', '8',
 static const char FT991A_mode_type[] = { 'L', 'U', 'U', 'U', 'U', 'L', 'L', 'L', 'U', 'U', 'U', 'U', 'U', 'U' };
 
 static const int FT991A_def_bw[] = {
-    17,   17,   5,   0,   0,   10,       5,     16,     10,       0,       0,     16,     0,      0 };
+	17,   17,   5,   0,   0,   10,       5,     16,     10,       0,       0,     16,     0,      0 };
 // mLSB, mUSB, mCW, mFM, mAM, mRTTY_L, mCW_R, mPKT_L, mRTTY_U, mPKT_FM, mFM_N, mPKT_U, mAM_N, mC4FM
 
 static std::vector<std::string>FT991A_widths_SSB;
@@ -57,7 +57,7 @@ static int FT991A_wvals_SSB[] = {
 
 static std::vector<std::string>FT991A_widths_SSBD;
 static const char *vFT991A_widths_SSBD[] = {
-   "50",  "100",  "150",  "200",  "250",  "300",  "350",  "400",  "450",  "500",
+	"50",  "100",  "150",  "200",  "250",  "300",  "350",  "400",  "450",  "500",
   "800", "1200", "1400", "1700", "2000", "2400", "3000" };
 
 static int FT991A_wvals_SSBD[] = {
@@ -66,7 +66,7 @@ static int FT991A_wvals_SSBD[] = {
 
 static std::vector<std::string>FT991A_widths_CW;
 static const char *vFT991A_widths_CW[] = {
-   "50",  "100",  "150",  "200",  "250",  "300",  "350",  "400",  "450",  "500",
+	"50",  "100",  "150",  "200",  "250",  "300",  "350",  "400",  "450",  "500",
   "800", "1200", "1400", "1700", "2000", "2400", "3000" };
 
 static int FT991A_wvals_CW[] = {
@@ -100,19 +100,31 @@ static const char *vUS_60m_label[] = {"VFO","U51","U52","U53","U54","U55","U56",
 //static std::vector<std::string>& Channels_60m = US_60m_chan;
 //static std::vector<std::string>& label_60m    = US_60m_label;
 
+//----------------------------------------------------------------------
+static std::vector<std::string>FT991A_att_labels;
+static const char *vFT991A_att_labels[] = { "ATT", "12 dB" };
+
+static std::vector<std::string>FT991A_pre_labels;
+static const char *vFT991A_pre_labels[] = { "IPO", "Amp 1", "Amp 2" };
+//----------------------------------------------------------------------
+
 static GUI rig_widgets[]= {
-	{ (Fl_Widget *)btnVol,        2, 125,  50 },
-	{ (Fl_Widget *)sldrVOLUME,   54, 125, 156 },
-	{ (Fl_Widget *)btnAGC,        2, 145,  50 },
-	{ (Fl_Widget *)sldrRFGAIN,   54, 145, 156 },
-	{ (Fl_Widget *)btnIFsh,     214, 105,  50 },
-	{ (Fl_Widget *)sldrIFSHIFT, 266, 105, 156 },
-	{ (Fl_Widget *)btnNotch,    214, 125,  50 },
-	{ (Fl_Widget *)sldrNOTCH,   266, 125, 156 },
-	{ (Fl_Widget *)sldrMICGAIN, 266, 145, 156 },
-	{ (Fl_Widget *)sldrPOWER,   266, 165, 156 },
-	{ (Fl_Widget *)btnNR,         2, 165,  50 },
-	{ (Fl_Widget *)sldrNR,       54, 165, 156 },
+	{ (Fl_Widget *)btnVol,        2, 125,  50 }, // 0
+	{ (Fl_Widget *)sldrVOLUME,   54, 125, 368 }, // 1
+	{ (Fl_Widget *)sldrRFGAIN,   54, 145, 156 }, // 2
+	{ (Fl_Widget *)sldrSQUELCH, 266, 145, 156 }, // 3
+
+	{ (Fl_Widget *)sldrMICGAIN,  54, 165, 156 }, // 4
+	{ (Fl_Widget *)btnNotch,    214, 165,  50 }, // 5
+	{ (Fl_Widget *)sldrNOTCH,   266, 165, 156 }, // 6
+
+	{ (Fl_Widget *)btnNR,         2, 185,  50 }, // 7
+	{ (Fl_Widget *)sldrNR,       54, 185, 156 }, // 8
+	{ (Fl_Widget *)btnIFsh,     214, 185,  50 }, // 9
+	{ (Fl_Widget *)sldrIFSHIFT, 266, 185, 156 }, // 10
+
+	{ (Fl_Widget *)sldrPOWER,    54, 205, 368 }, // 11
+
 	{ (Fl_Widget *)NULL,          0,   0,   0 }
 };
 
@@ -184,6 +196,7 @@ RIG_FT991A::RIG_FT991A() {
 	has_power_control =
 	has_volume_control =
 	has_rf_control =
+	has_sql_control =
 	has_micgain_control =
 	has_mode_control =
 	has_noise_control =
@@ -198,8 +211,8 @@ RIG_FT991A::RIG_FT991A() {
 	can_synch_clock = true;
 
 // derived specific
-	atten_level = 1;
-	preamp_level = 2;
+	atten_state = 1;
+	preamp_state = 2;
 	notch_on = false;
 	m_60m_indx = 0;
 
@@ -220,22 +233,28 @@ void RIG_FT991A::initialize()
 	VECTOR (US_60m_chan, vUS_60m_chan);
 	VECTOR (US_60m_label, vUS_60m_label);
 
+	VECTOR (FT991A_att_labels, vFT991A_att_labels);
+	att_labels_ = FT991A_att_labels;
+
+	VECTOR (FT991A_pre_labels, vFT991A_pre_labels);
+	pre_labels_ = FT991A_pre_labels;
+
 	modes_ = FT991Amodes_;
 	bandwidths_ = FT991A_widths_SSB;
 	bw_vals_ = FT991A_wvals_SSB;
 
 	rig_widgets[0].W = btnVol;
 	rig_widgets[1].W = sldrVOLUME;
-	rig_widgets[2].W = btnAGC;
-	rig_widgets[3].W = sldrRFGAIN;
-	rig_widgets[4].W = btnIFsh;
-	rig_widgets[5].W = sldrIFSHIFT;
-	rig_widgets[6].W = btnNotch;
-	rig_widgets[7].W = sldrNOTCH;
-	rig_widgets[8].W = sldrMICGAIN;
-	rig_widgets[9].W = sldrPOWER;
-	rig_widgets[10].W = btnNR;
-	rig_widgets[11].W = sldrNR;
+	rig_widgets[2].W = sldrRFGAIN;
+	rig_widgets[3].W = sldrSQUELCH;
+	rig_widgets[4].W = sldrMICGAIN;
+	rig_widgets[5].W = btnNotch;
+	rig_widgets[6].W = sldrNOTCH;
+	rig_widgets[7].W = btnNR;
+	rig_widgets[8].W = sldrNR;
+	rig_widgets[9].W = btnIFsh;
+	rig_widgets[10].W = sldrIFSHIFT;
+	rig_widgets[11].W = sldrPOWER;
 
 // set progStatus defaults
 	if (progStatus.notch_val < 10) progStatus.notch_val = 1500;
@@ -277,6 +296,23 @@ void RIG_FT991A::initialize()
 */
 }
 
+bool valid_reply (std::string str)
+{
+	if (str.empty()) {
+		get_trace (1, "no response");
+		return false;
+	}
+	if (str.find(";") == std::string::npos) {
+		get_trace (2, "missing semicolon", str.c_str());
+		return false;
+	}
+	if (str.find("?;") != std::string::npos) {
+		get_trace (2, "unknown command: ", str.c_str());
+		return false;
+	}
+	return true;
+}
+
 void RIG_FT991A::post_initialize()
 {
 //	enable_yaesu_bandselect(12, false);
@@ -288,6 +324,8 @@ bool RIG_FT991A::check ()
 	cmd = rsp = "FA";
 	cmd += ';';
 	int ret = wait_char(';',12, FL991A_WAIT_TIME, "check", ASC);
+	if ( !valid_reply( replystr ) )
+		return false;
 	if (ret >= 12) return true;
 	return false;
 }
@@ -299,9 +337,20 @@ unsigned long long RIG_FT991A::get_vfoA ()
 	wait_char(';',12, FL991A_WAIT_TIME, "get vfo A", ASC);
 	gett("get_vfoA");
 
+	if ( !valid_reply( replystr ) )
+		return freqA;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return freqA;
-	p += 2;
+
+	replystr = replystr.substr(p);
+	if (replystr.length() < 12) {
+		char failed[50];
+		snprintf(failed, sizeof(failed), "get vfo A failed, returned %d bytes", (int)(replystr.length()));
+		get_trace(1, failed);
+		return freqA;
+	}
+	p = 2;
 	unsigned long long f = 0;
 	for (int n = 0; n < ndigits; n++)
 		f = f * 10 + replystr[p + n] - '0';
@@ -329,9 +378,20 @@ unsigned long long RIG_FT991A::get_vfoB ()
 	wait_char(';',12, FL991A_WAIT_TIME, "get vfo B", ASC);
 	gett("get_vfoB");
 
+	if ( !valid_reply( replystr ) )
+		return freqB;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return freqB;
-	p += 2;
+
+	replystr = replystr.substr(p);
+	if (replystr.length() < 12) {
+		char failed[50];
+		snprintf(failed, sizeof(failed), "get vfo A failed, returned %d bytes", (int)(replystr.length()));
+		get_trace(1, failed);
+		return freqA;
+	}
+	p = 2;
 	unsigned long long f = 0;
 	for (int n = 0; n < ndigits; n++)
 		f = f * 10 + replystr[p + n] - '0';
@@ -438,6 +498,9 @@ int RIG_FT991A::get_split()
 	wait_char(';', 5, FL991A_WAIT_TIME, "get split tx vfo", ASC);
 	gett("get split tx");
 
+	if ( !valid_reply( replystr ) )
+		return false;
+
 	p = replystr.rfind(rsp);
 	if (p == std::string::npos) return false;
 	tx = replystr[p+3] - '0';
@@ -467,6 +530,9 @@ int RIG_FT991A::get_smeter()
 	wait_char(';',7, FL991A_WAIT_TIME, "get smeter", ASC);
 	gett("get_smeter");
 
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return 0;
 	if (p + 6 >= replystr.length()) return 0;
@@ -475,18 +541,33 @@ int RIG_FT991A::get_smeter()
 	return mtr;
 }
 
+const static PAIR swr_tbl[] = {
+	{  0,  1 }, // 1.0
+	{ 10,  3 }, // 1.1
+	{ 63, 11 }, // 1.5
+	{ 92, 23 }, // 2.0
+	{107, 35 }, // 2.5
+	{116, 48 }, // 3.0
+	{255, 100 }, // infinity
+};
+
 int RIG_FT991A::get_swr()
 {
+	PAIRS swr_pairs( define_PAIR(swr_tbl) );
+
 	cmd = rsp = "RM6";
 	cmd += ';';
 	wait_char(';',7, FL991A_WAIT_TIME, "get swr", ASC);
 	gett("get_swr");
 
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return 0;
 	if (p + 6 >= replystr.length()) return 0;
 	int mtr = atoi(&replystr[p+3]);
-	return (int)ceil(mtr / 2.56);
+	return swr_pairs.value(mtr);
 }
 
 int RIG_FT991A::get_alc()
@@ -495,6 +576,9 @@ int RIG_FT991A::get_alc()
 	cmd += ';';
 	wait_char(';',7, FL991A_WAIT_TIME, "get alc", ASC);
 	gett("get_alc");
+
+	if ( !valid_reply( replystr ) )
+		return 0;
 
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return 0;
@@ -515,6 +599,9 @@ double RIG_FT991A::get_voltmeter()
 	wait_char(';',7, 100, "get vdd", ASC);
 	gett("get_voltmeter");
 
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind(resp);
 	if (p != std::string::npos) {
 		mtr = atoi(&replystr[p+3]);
@@ -532,6 +619,9 @@ double RIG_FT991A::get_idd()
 	wait_char(';',10, 100, "get alc", ASC);
 	gett("get_idd");
 
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return 0;
 	if (p + 9 >= replystr.length()) return 0;
@@ -543,13 +633,15 @@ double RIG_FT991A::get_idd()
 int RIG_FT991A::get_power_out()
 {
 	cmd = rsp = "RM5";
-	sendCommand(cmd.append(";"));
+	cmd += ';';
 	wait_char(';',7, FL991A_WAIT_TIME, "get pout", ASC);
 	gett("get_power_out");
 
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return 0;
-	if (p + 6 >= replystr.length()) return 0;
 	double mtr = (double)(atoi(&replystr[p+3]));
 
 	mtr = 3.8 - 0.0047 * mtr + .0022257 * mtr * mtr;
@@ -564,6 +656,9 @@ double RIG_FT991A::get_power_control()
 	cmd += ';';
 	wait_char(';',6, FL991A_WAIT_TIME, "get power", ASC);
 	gett("get_power_control");
+
+	if ( !valid_reply( replystr ) )
+		return progStatus.power_level;
 
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return progStatus.power_level;
@@ -593,6 +688,9 @@ int RIG_FT991A::get_volume_control()
 	cmd += ';';
 	wait_char(';',7, FL991A_WAIT_TIME, "get vol", ASC);
 	gett("get_volume_control");
+
+	if ( !valid_reply( replystr ) )
+		return progStatus.volume;
 
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return progStatus.volume;
@@ -633,6 +731,9 @@ int RIG_FT991A::get_PTT()
 	wait_char(';', 4, FL991A_WAIT_TIME, "get PTT", ASC);
 	gett("get PTT");
 
+	if ( !valid_reply( replystr ) )
+		return ptt_;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return ptt_;
 	switch (replystr[p+2]) {
@@ -660,6 +761,9 @@ int  RIG_FT991A::get_tune()
 	wait_char(';',6, FL991A_WAIT_TIME, "Tuner Enabled?", ASC);
 	gett("get_tune");
 
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind("AC");
 	if (p == std::string::npos) return 0;
 	if ((p + 5) >= replystr.length()) return 0;
@@ -671,7 +775,7 @@ int  RIG_FT991A::get_tune()
 
 int  RIG_FT991A::next_attenuator()
 {
-	switch (atten_level) {
+	switch (atten_state) {
 		case 0: return 1;
 		case 1: return 0;
 	}
@@ -680,9 +784,9 @@ int  RIG_FT991A::next_attenuator()
 
 void RIG_FT991A::set_attenuator(int val)
 {
-	atten_level = val;
+	atten_state = val;
 	cmd = "RA00;";
-	cmd[3] += atten_level;
+	cmd[3] += atten_state;
 	sendCommand(cmd);
 	showresp(WARN, ASC, "SET att", cmd, replystr);
 	sett("set_attenuator");
@@ -695,16 +799,19 @@ int RIG_FT991A::get_attenuator()
 	wait_char(';',5, FL991A_WAIT_TIME, "get att", ASC);
 	gett("get_attenuator");
 
+	if ( !valid_reply( replystr ) )
+		return progStatus.attenuator;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return progStatus.attenuator;
 	if (p + 3 >= replystr.length()) return progStatus.attenuator;
-	atten_level = replystr[p+3] - '0';
-	return atten_level;
+	atten_state = replystr[p+3] - '0';
+	return atten_state;
 }
 
 int  RIG_FT991A::next_preamp()
 {
-	switch (preamp_level) {
+	switch (preamp_state) {
 		case 0: return 1;
 		case 1: return 2;
 		case 2: return 0;
@@ -714,9 +821,9 @@ int  RIG_FT991A::next_preamp()
 
 void RIG_FT991A::set_preamp(int val)
 {
-	preamp_level = val;
+	preamp_state = val;
 	cmd = "PA00;";
-	cmd[3] = '0' + preamp_level;
+	cmd[3] = '0' + preamp_state;
 	sendCommand (cmd);
 	showresp(WARN, ASC, "SET preamp", cmd, replystr);
 	sett("set_preamp");
@@ -729,26 +836,13 @@ int RIG_FT991A::get_preamp()
 	wait_char(';',5, FL991A_WAIT_TIME, "get pre", ASC);
 	gett("get_preamp");
 
+	if ( !valid_reply( replystr ) )
+		return preamp_state;
+
 	size_t p = replystr.rfind(rsp);
 	if (p != std::string::npos)
-		preamp_level = replystr[p+3] - '0';
-	return preamp_level;
-}
-
-const char *RIG_FT991A::ATT_label()
-{
-	if (atten_level == 1)
-		return "12 dB";
-	return "ATT";
-}
-
-const char *RIG_FT991A::PRE_label()
-{
-	if (preamp_level == 1)
-		return "Amp 1";
-	if (preamp_level == 2)
-		return "Amp 2";
-	return "IPO";
+		preamp_state = replystr[p+3] - '0';
+	return preamp_state;
 }
 
 int RIG_FT991A::adjust_bandwidth(int val)
@@ -839,6 +933,9 @@ int RIG_FT991A::get_modeA()
 	wait_char(';',5, FL991A_WAIT_TIME, "get mode A", ASC);
 	gett("get_modeA");
 
+	if ( !valid_reply( replystr ) )
+		return modeA;
+
 	size_t p = replystr.rfind(rsp);
 	if (p != std::string::npos) {
 		if (p + 3 < replystr.length()) {
@@ -881,6 +978,9 @@ int RIG_FT991A::get_modeB()
 	cmd += ';';
 	wait_char(';',28, FL991A_WAIT_TIME, "get mode B", ASC);
 	gett("get_modeB");
+
+	if ( !valid_reply( replystr ) )
+		return modeB;
 
 	size_t p = replystr.rfind(rsp);
 	if (p != std::string::npos) {
@@ -945,6 +1045,9 @@ int RIG_FT991A::get_bwA()
 	cmd += ';';
 	wait_char(';',6, FL991A_WAIT_TIME, "get bw A", ASC);
 	gett("get_bwA");
+
+	if ( !valid_reply( replystr ) )
+		return bwA;
 
 	p = replystr.rfind(rsp);
 	if (p == std::string::npos) return bwA;
@@ -1015,6 +1118,9 @@ int RIG_FT991A::get_bwB()
 	wait_char(';',6, FL991A_WAIT_TIME, "get bw B", ASC);
 	gett("get_bwB");
 
+	if ( !valid_reply( replystr ) )
+		return bwB;
+
 	p = replystr.rfind(rsp);
 	if (p == std::string::npos) return bwB;
 	if (p + 5 >= replystr.length()) return bwB;
@@ -1058,6 +1164,9 @@ bool RIG_FT991A::get_if_shift(int &val)
 	cmd += ';';
 	wait_char(';',9, FL991A_WAIT_TIME, "get if shift", ASC);
 	gett("get_if_shift");
+
+	if ( !valid_reply( replystr ) )
+		return progStatus.shift;
 
 	size_t p = replystr.rfind(rsp);
 	val = progStatus.shift_val;
@@ -1110,6 +1219,9 @@ bool  RIG_FT991A::get_notch(int &val)
 	wait_char(';',8, FL991A_WAIT_TIME, "get notch on/off", ASC);
 	gett("get_notch");
 
+	if ( !valid_reply( replystr ) )
+		return progStatus.notch_val;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return ison;
 
@@ -1148,6 +1260,10 @@ int  RIG_FT991A::get_auto_notch()
 	cmd = "BC0;";
 	wait_char(';',5, FL991A_WAIT_TIME, "get auto notch", ASC);
 	gett("get_auto_notch");
+
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind("BC0");
 	if (p == std::string::npos) return 0;
 	if (replystr[p+3] == '1') return 1;
@@ -1168,6 +1284,9 @@ int RIG_FT991A::get_noise()
 	cmd = "NB0;";
 	wait_char(';',5, FL991A_WAIT_TIME, "get NB", ASC);
 	gett("get_noise");
+
+	if ( !valid_reply( replystr ) )
+		return 0;
 
 	size_t p = replystr.rfind("NB0");
 	if (p == std::string::npos) return 0;
@@ -1193,6 +1312,9 @@ int RIG_FT991A::get_mic_gain()
 	cmd += ';';
 	wait_char(';',6, FL991A_WAIT_TIME, "get mic", ASC);
 	gett("get_mic_gain");
+
+	if ( !valid_reply( replystr ) )
+		return progStatus.mic_gain;
 
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return progStatus.mic_gain;
@@ -1228,6 +1350,9 @@ int  RIG_FT991A::get_rf_gain()
 	cmd += ';';
 	wait_char(';',7, FL991A_WAIT_TIME, "get rfgain", ASC);
 	gett("get_rf_gain");
+
+	if ( !valid_reply( replystr ) )
+		return progStatus.rfgain;
 
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return progStatus.rfgain;
@@ -1271,6 +1396,9 @@ void RIG_FT991A::get_vox_gain()
 	wait_char(';', 6, FL991A_WAIT_TIME, "get VOX gain", ASC);
 	gett("get_vox_gain");
 
+	if ( !valid_reply( replystr ) )
+		return;
+
 	size_t p = replystr.rfind("VG");
 	if (p == std::string::npos) return;
 	replystr[p+5] = 0;
@@ -1300,6 +1428,9 @@ void RIG_FT991A::get_vox_hang()
 	cmd = "VD;";
 	wait_char(';', 7, FL991A_WAIT_TIME, "get VOX delay", ASC);
 	gett("get_vox_hang");
+
+	if ( !valid_reply( replystr ) )
+		return;
 
 	size_t p = replystr.rfind("VD");
 	if (p == std::string::npos) return;
@@ -1398,6 +1529,10 @@ int  RIG_FT991A::get_noise_reduction_val()
 	cmd = rsp = "RL0";
 	cmd.append(";");
 	wait_char(';',6, FL991A_WAIT_TIME, "GET noise reduction val", ASC);
+
+	if ( !valid_reply( replystr ) )
+		return val;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return val;
 	val = atoi(&replystr[p+3]);
@@ -1415,10 +1550,14 @@ void RIG_FT991A::set_noise_reduction(int val)
 
 int  RIG_FT991A::get_noise_reduction()
 {
-	int val;
+	int val = 0;
 	cmd = rsp = "NR0";
 	cmd.append(";");
 	wait_char(';',5, FL991A_WAIT_TIME, "GET noise reduction", ASC);
+
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return 0;
 	val = replystr[p+3] - '0';
@@ -1429,32 +1568,42 @@ void RIG_FT991A::set_xcvr_auto_on()
 {
 	if (!progStatus.xcvr_auto_on) return;
 
-	cmd = rsp = "PS";
+// This command requires dummy data be initially sent. Then after one
+// second and before two seconds the command is sent.
+
+	cmd = "PS1;"; // use as the dummy data
+	sendCommand(cmd);
+	update_progress(0);
+	for (int i = 0; i < 1200; i += 100) {
+		MilliSleep(100);
+		update_progress(100 * i / 6000);
+		Fl::awake();
+	}
+
+	cmd = rsp = "PS1";
 	cmd.append(";");
-	wait_char(';',4, FL991A_WAIT_TIME, "Test: Is Rig ON", ASC);
-	size_t p = replystr.rfind(rsp);
-	if (p == std::string::npos) {	// rig is off, power on
-		cmd = "PS1;";
-		sendCommand(cmd);
-		for (int i = 0; i < 1500; i += 100) {
-			MilliSleep(100);
-			update_progress(100 * i / 4500);
-			Fl::awake();
-		}
-		sendCommand(cmd);
-		for (int i = 2500; i < 3000; i += 100) {
-			MilliSleep(100);
-			update_progress(100 * i / 4500);
-			Fl::awake();
-		}
-		sendCommand(cmd);
-		for (int i = 3000; i < 4500; i += 100) {
-			MilliSleep(100);
-			update_progress(100 * i / 4500);
-			Fl::awake();
+	get_trace(1, "xcvr ON? ()");
+	wait_char(';',4, 500, "Test: Is Rig ON", ASC);
+	gett("");
+
+	int powerstat;
+	if(sscanf(replystr.c_str(),"PS%d", &powerstat)) {
+		if (powerstat != 0) {
+			update_progress(0);
+			return;
 		}
 	}
-	sett("set_xcvr_auto_on");
+
+	cmd = "PS1;";
+	set_trace(1, "set xcvr ON()");
+	sendCommand(cmd);
+	sett("");
+
+	for (int i = 1500; i < 6000; i += 100) {
+		MilliSleep(100);
+		update_progress(100 * i / 6000);
+		Fl::awake();
+	}
 }
 
 void RIG_FT991A::set_xcvr_auto_off()
@@ -1508,6 +1657,9 @@ double RIG_FT991A::getVfoAdj()
 	sendCommand(cmd.append(";"));
 	wait_char(';',9, FL991A_WAIT_TIME, "get Vfo Adjust", ASC);
 
+	if ( !valid_reply( replystr ) )
+		return 0;
+
 	size_t p = replystr.rfind(rsp);
 	if (p == std::string::npos) return 0;
 	return (double)(atoi(&replystr[p+5]));
@@ -1526,6 +1678,10 @@ void RIG_FT991A::get_band_selection(int v)
 	cmd.assign("BS").append(bands[v-1]).append(";");
 	sendCommand(cmd);
 	sett("get band");
+
+	if ( !valid_reply( replystr ) )
+		return;
+
 }
 
 void RIG_FT991A::set_break_in()
@@ -1546,6 +1702,13 @@ int RIG_FT991A::get_break_in()
 {
 	cmd = "BI;";
 	wait_char(';', 4, FL991A_WAIT_TIME, "get break in", ASC);
+
+	if ( !valid_reply( replystr ) )
+		return progStatus.break_in;
+
+	if (replystr.find("BI") == std::string::npos)
+		return progStatus.break_in;
+
 	progStatus.break_in = (replystr[2] == '1');
 	if (progStatus.break_in) {
 		break_in_label("BK-IN");
@@ -1589,32 +1752,35 @@ void RIG_FT991A::sync_clock(char *tm)
 	sett("sync_time");
 }
 
-static int agcval = 0;
 int  RIG_FT991A::get_agc()
 {
-    cmd = "GT0;";
-    wait_char(';', 6, FL991A_WAIT_TIME, "get agc", ASC);
-    gett("get_agc");
-    size_t p = replystr.rfind("GT");
-    if (p == std::string::npos) return agcval;
+	cmd = "GT0;";
+	wait_char(';', 6, FL991A_WAIT_TIME, "get agc", ASC);
+	gett("get_agc");
 
-    switch (replystr[3]) {
-        default:
-        case '0': agcval = 0; break;
-        case '1': agcval = 1; break;
-        case '2': agcval = 2; break;
-        case '3': agcval = 3; break;
-        case '4': case 5:
-        case '6': agcval = 4; break;
-    }
-    return agcval;
+	if ( !valid_reply( replystr ) )
+		return agcval;
+
+	size_t p = replystr.rfind("GT");
+	if (p == std::string::npos) return agcval;
+
+	switch (replystr[3]) {
+		default:
+		case '0': agcval = 0; break;
+		case '1': agcval = 1; break;
+		case '2': agcval = 2; break;
+		case '3': agcval = 3; break;
+		case '4': case 5:
+		case '6': agcval = 4; break;
+	}
+	return agcval;
 }
 
 int RIG_FT991A::incr_agc()
 {
 static const char ch[] = {'0', '1', '2', '3', '4'};
 	agcval++;
-	if (agcval > 3) agcval = 0;
+	if (agcval > 4) agcval = 0;
 	cmd = "GT00;";
 	cmd[3] = ch[agcval];
 
@@ -1636,3 +1802,39 @@ int  RIG_FT991A::agc_val()
 {
 	return (agcval);
 }
+
+void RIG_FT991A::set_squelch(int val)
+{
+	cmd = "SQ0000;";
+	for (int i = 5; i > 2; i--) {
+		cmd[i] = val % 10 + '0';
+		val /= 10;
+	}
+
+	set_trace(1, "set_squelch()");
+	sendCommand(cmd);
+	sett("");
+	showresp(WARN, ASC, "SET squelch", cmd, replystr);
+}
+
+int  RIG_FT991A::get_squelch()
+{
+	int sqval = 0;
+	cmd = rsp = "SQ0";
+	cmd += ';';
+	get_trace(1, "get_squelch()");
+	wait_char(';',7, FL991A_WAIT_TIME, "get squelch", ASC);
+	gett("");
+
+	if ( !valid_reply( replystr ) )
+		return sqval;
+
+	size_t p = replystr.rfind(rsp);
+	if (p == std::string::npos) return progStatus.squelch;
+	for (int i = 3; i < 6; i++) {
+		sqval *= 10;
+		sqval += replystr[p+i] - '0';
+	}
+	return ceil(sqval);
+}
+

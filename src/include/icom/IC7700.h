@@ -52,8 +52,6 @@ public:
 	void set_attenuator( int val );
 	int  get_attenuator();
 
-	const char * ATT_label();
-
 	void set_mic_gain(int v);
 
 	void set_pbt_inner(int val);
@@ -91,7 +89,7 @@ public:
 	void set_PTT_control(int val);
 	int  get_PTT();
 
-	const char *FILT(int &val);
+	const char *FILT(int val);
 	const char *nextFILT();
 
 	std::vector<std::string>& bwtable(int m);

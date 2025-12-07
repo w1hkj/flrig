@@ -18,7 +18,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // ----------------------------------------------------------------------------
 
+#include <stdlib.h>
 #include <iostream>
+#include <fstream>
+#include <sstream>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <stdarg.h>
 
 #include "rigbase.h"
 #include "util.h"
@@ -30,17 +38,21 @@
 #include "serial.h"
 
 #include "rigs.h"
+#include "xmlrpc_rig.h"
 
 const char *szNORIG = "NONE";
 
 std::vector<std::string> vNOMODES;
 const char *NOMODES[] = {"LSB", "USB"};
+
 std::vector<std::string> vNOBWS;
-const char *NOBWS[] = {"NONE"};
+const char *NOBWS[] = {"3200"};
+
 std::vector<std::string> vDSPLO;
-const char *DSPLO[] = {"NONE"};
+const char *DSPLO[] = {"200"};
+
 std::vector<std::string> vDSPHI;
-const char *DSPHI[] = {"NONE"};
+const char *DSPHI[] = {"3400"};
 
 const char *szdsptooltip = "dsp tooltip";
 const char *szbtnlabel = " ";
@@ -53,15 +65,43 @@ std::vector<std::string> &rigbase::bandwidths_ = vNOBWS;
 std::vector<std::string> &rigbase::dsp_SL = vDSPLO;
 std::vector<std::string> &rigbase::dsp_SH = vDSPHI;
 
+std::vector<std::string> vAGC_LABELS;
+const char *AGCVAL[] = {"AGC"};
+
+std::vector<std::string> vATT_LABELS;
+const char *ATTVAL[] = {"ATT"};
+
+std::vector<std::string> vPRE_LABELS;
+const char *PREVAL[] = {"PRE"};
+
+std::vector<std::string> vNB_LABELS;
+const char *NBVAL[] = {"NB"};
+
+std::vector<std::string> vNR_LABELS;
+const char *NRVAL[] = {"NR"};
+
+std::vector<std::string> vBK_LABELS;
+const char *BKVAL[] = {"BK"};
+
+std::vector<std::string> v60M_LABELS;
+const char *m60VAL[] = {""};
+
+std::vector<std::string> vAN_LABELS;
+const char *ANVAL[] = {"AN"};
+
+std::vector<std::string> &rigbase::agc_labels_ = vAGC_LABELS;
+std::vector<std::string> &rigbase::att_labels_ = vATT_LABELS;
+std::vector<std::string> &rigbase::pre_labels_ = vPRE_LABELS;
+std::vector<std::string> &rigbase::nb_labels_ = vNB_LABELS;
+std::vector<std::string> &rigbase::nr_labels_ = vNR_LABELS;
+std::vector<std::string> &rigbase::bk_labels_ = vBK_LABELS;
+std::vector<std::string> &rigbase::m60_labels_ = v60M_LABELS;
+std::vector<std::string> &rigbase::an_labels_ = vAN_LABELS;
+
 rigbase::rigbase()
 {
 	IDstr = "";
 	name_ = szNORIG;
-
-	VECTOR(vNOMODES, NOMODES);
-	VECTOR(vNOBWS, NOBWS);
-	VECTOR(vDSPLO, DSPLO);
-	VECTOR(vDSPHI, DSPHI);
 
 	modes_ = vNOMODES;
 	bandwidths_ = vNOBWS;
@@ -72,6 +112,16 @@ rigbase::rigbase()
 	SH_tooltip = szdsptooltip;
 	SH_label = szbtnlabel;
 	bw_vals_ = &ibw_val;
+
+	initialize();
+//	agc_labels_ = vAGC_LABELS;
+//	att_labels_ = vATT_LABELS;
+//	pre_labels_ = vPRE_LABELS;
+//	nb_labels_  = vNR_LABELS;
+//	nr_labels_  = vNB_LABELS;
+//	bk_labels_  = vBK_LABELS;
+//	m60_labels_ = v60M_LABELS;
+//	an_labels_  = vAN_LABELS;
 
 	io_class = SERIAL;
 
@@ -98,7 +148,6 @@ rigbase::rigbase()
 	has_volume_control =
 	has_mode_control =
 	has_bandwidth_control =
-	has_int_bandwidth_control =
 	has_dsp_controls =
 	has_micgain_control =
 	has_mic_line_control =
@@ -202,8 +251,55 @@ rigbase::rigbase()
 	if_shift_step = 10;
 	if_shift_mid = 0;
 
-	atten_level = 0;
-	preamp_level = 0;
+	agcval = 0;
+	atten_state = 0;
+	preamp_state = 0;
+	nb_state = 0;
+	nr_state = 0;
+	bk_state = 0;
+	m60_level = 0;
+	an_level = 0;
+
+	initialize();
+}
+
+void rigbase::initialize()
+{
+	VECTOR( vNOMODES, NOMODES );
+	VECTOR( vNOBWS, NOBWS );
+	VECTOR( vDSPLO, DSPLO );
+	VECTOR( vDSPHI, DSPHI );
+
+	VECTOR( vAGC_LABELS, AGCVAL );
+	agc_labels_ = vAGC_LABELS;
+
+	VECTOR( vATT_LABELS, ATTVAL );
+	att_labels_ = vATT_LABELS;
+
+	VECTOR( vPRE_LABELS, PREVAL );
+	pre_labels_ = vPRE_LABELS;
+
+	VECTOR( vNB_LABELS, NBVAL );
+	nb_labels_ = vNB_LABELS;
+
+	VECTOR( vNR_LABELS, NRVAL );
+	nr_labels_ = vNR_LABELS;
+
+	VECTOR( vBK_LABELS, BKVAL );
+	bk_labels_ = vBK_LABELS;
+
+	VECTOR( v60M_LABELS, m60VAL );
+	m60_labels_ = v60M_LABELS;
+
+	VECTOR( vAN_LABELS, ANVAL );
+	an_labels_ = vAN_LABELS;
+
+	modes_ 		= vNOMODES;
+	bandwidths_	= vNOBWS;
+	dsp_SL		= vDSPLO;
+	dsp_SH		= vDSPHI;
+
+
 }
 
 std::string rigbase::to_bcd_be(unsigned long long val, int len)
@@ -407,32 +503,37 @@ int rigbase::waitN(int n, int timeout, const char *sz, int pr)
 
 	replystr.clear();
 
-	if (progStatus.use_tcpip) {
-		send_to_remote(cmd);
-		MilliSleep(progStatus.tcpip_ping_delay);
-		retnbr = read_from_remote(replystr);
-		LOG_DEBUG ("%s: read %d bytes, %s", sz, retnbr,
-			(pr == HEX ? str2hex(replystr.c_str(), replystr.length()): replystr.c_str()));
-		return retnbr;
+	if (progStatus.xmlrpc_rig) {
+		replystr = xml_cat_string(cmd);
+		return replystr.length();
 	}
 
-	if(!RigSerial->IsOpen()) {
+	if(!progStatus.use_tcpip && !RigSerial->IsOpen()) {
 		LOG_DEBUG("TEST %s", sz);
 		return 0;
 	}
 
-	RigSerial->FlushBuffer();
+	if (progStatus.use_tcpip) {
+		send_to_remote(cmd);
+	}
+	else {
+		RigSerial->FlushBuffer();
+		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+	}
 
-	RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
-
-	size_t tstart = zmsec();
-	size_t tout = tstart + progStatus.serial_timeout; // minimum of 100 msec
+	ullint tstart = zmsec();
+	ullint tout = tstart + progStatus.serial_timeout; // minimum of 100 msec
 	std::string tempstr;
 	int nret;
 
 	do {
 		tempstr.clear();
-		nret = RigSerial->ReadBuffer(tempstr, n - retnbr);
+		if (progStatus.use_tcpip) {
+			nret = read_from_remote(tempstr);
+		}
+		else {
+			nret = RigSerial->ReadBuffer(tempstr, n - retnbr);
+		}
 		if (nret) {
 			for (int nc = 0; nc < nret; nc++)
 				replystr += tempstr[nc];
@@ -467,33 +568,41 @@ int rigbase::wait_char(int ch, int n, int timeout, const char *sz, int pr)
 
 	int retnbr = 0;
 
-	replystr.clear();
-
-	if (progStatus.use_tcpip) {
-		send_to_remote(cmd);
-		MilliSleep(progStatus.tcpip_ping_delay);
-		retnbr = read_from_remote(replystr);
-		LOG_DEBUG ("%s: read %d bytes, %s", sz, retnbr, replystr.c_str());
-		return (int)retnbr;
+	if (progStatus.xmlrpc_rig) {
+		replystr = xml_cat_string(cmd);
+		return replystr.length();
 	}
 
-	if(!RigSerial->IsOpen()) {
+	replystr.clear();
+
+	if(!progStatus.use_tcpip && !RigSerial->IsOpen()) {
 		LOG_DEBUG("TEST %s", sz);
 		return 0;
 	}
 
-	RigSerial->FlushBuffer();
+	if (progStatus.use_tcpip) {
+		send_to_remote(cmd);
+	}
+	else {
+		RigSerial->FlushBuffer();
+		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+	}
 
-	RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
-
-	size_t tstart = zmsec();
-	size_t tout = tstart + progStatus.serial_timeout;
+	ullint tstart = zmsec();
+	ullint tout = tstart + timeout;
 	std::string tempstr;
 	int nret;
 
+	int tries = 0;
 	do  {
+		++tries;
 		tempstr.clear();
-		nret = RigSerial->ReadBuffer(tempstr, n - retnbr, wait_str);
+		if (progStatus.use_tcpip) {
+			nret = read_from_remote(tempstr);
+		}
+		else {
+			nret = RigSerial->ReadBuffer(tempstr, n - retnbr, wait_str);
+		}
 		if (nret) {
 			for (int nc = 0; nc < nret; nc++)
 				replystr += tempstr[nc];
@@ -511,13 +620,13 @@ int rigbase::wait_char(int ch, int n, int timeout, const char *sz, int pr)
 
 	static char ctrace[1000];
 	memset(ctrace, 0, 1000);
-	snprintf( ctrace, sizeof(ctrace), "%s: read %d bytes in %d msec, %s",
+	snprintf( ctrace, sizeof(ctrace), "%s: read %d bytes in %d msec, %d tries, %s",
 		sz, retnbr,
 		(int)(zmsec() - tstart),
+		tries,
 		(pr == HEX ? str2hex(replystr.c_str(), replystr.length()): replystr.c_str()) );
 
-	if (SERIALDEBUG)
-		ser_trace(1, ctrace);
+	ser_trace(1, ctrace);
 
 	LOG_DEBUG ("%s", ctrace);
 
@@ -532,33 +641,38 @@ int rigbase::wait_crlf(std::string cmd, std::string sz, int nr, int timeout, int
 
 	int retnbr = 0;
 
-	replystr.clear();
-
-	if (progStatus.use_tcpip) {
-		send_to_remote(cmd);
-		MilliSleep(progStatus.tcpip_ping_delay);
-		retnbr = read_from_remote(replystr);
-		LOG_DEBUG ("%s: read %d bytes, %s", sz.c_str(), retnbr, replystr.c_str());
-		return retnbr;
+	if (progStatus.xmlrpc_rig) {
+		replystr = xml_cat_string(cmd);
+		return replystr.length();
 	}
 
-	if(!RigSerial->IsOpen()) {
-		LOG_DEBUG("TEST %s", sz.c_str());
+	replystr.clear();
+
+	if(!progStatus.use_tcpip && !RigSerial->IsOpen()) {
 		return 0;
 	}
 
-	RigSerial->FlushBuffer();
+	if (progStatus.use_tcpip) {
+		send_to_remote(cmd);
+	}
+	else {
+		RigSerial->FlushBuffer();
+		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+	}
 
-	RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
-
-	size_t tstart = zmsec();
-	size_t tout = zmsec() + timeout + progStatus.serial_timeout;
+	ullint tstart = zmsec();
+	ullint tout = zmsec() + timeout + progStatus.serial_timeout;
 	std::string tempstr;
 	int nret;
 
 	do {
 		tempstr.clear();
-		nret = RigSerial->ReadBuffer(tempstr, nr - retnbr, crlf);
+		if (progStatus.use_tcpip) {
+			nret = read_from_remote(tempstr);
+		}
+		else {
+			nret = RigSerial->ReadBuffer(tempstr, nr - retnbr, crlf);
+		}
 		if (nret) {
 			replystr.append(tempstr);
 			retnbr += nret;
@@ -594,6 +708,140 @@ int rigbase::wait_crlf(std::string cmd, std::string sz, int nr, int timeout, int
 	return retnbr;
 }
 
+int rigbase::wait_string(std::string sz, int nr, int timeout, int pr)
+{
+	guard_lock reply_lock(&mutex_replystr);
+
+	int retnbr = 0;
+
+	if (progStatus.xmlrpc_rig) {
+		replystr = xml_cat_string(cmd);
+		return replystr.length();
+	}
+
+	replystr.clear();
+
+	if(!progStatus.use_tcpip && !RigSerial->IsOpen()) {
+		LOG_DEBUG("TEST %s", sz.c_str());
+		return 0;
+	}
+
+	if (progStatus.use_tcpip) {
+		send_to_remote(cmd);
+	}
+	else {
+		RigSerial->FlushBuffer();
+		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+	}
+
+	ullint tstart = zmsec();
+	ullint tout = zmsec() + timeout + progStatus.serial_timeout;
+	std::string tempstr;
+	int nret;
+
+	do {
+		tempstr.clear();
+		if (progStatus.use_tcpip) {
+			nret = read_from_remote(tempstr);
+		}
+		else {
+			nret = RigSerial->ReadBuffer(tempstr, nr - retnbr, sz);
+		}
+		if (nret) {
+			replystr.append(tempstr);
+			retnbr += nret;
+			tout = zmsec() + timeout + progStatus.serial_timeout;
+		}
+
+		if (replystr.find(sz) != std::string::npos)
+			break;
+
+		if (retnbr >= nr) break;
+
+		MilliSleep(1);
+	} while ( zmsec() < tout );
+
+	static char ctrace[1000];
+	memset(ctrace, 0, 1000);
+
+	snprintf( ctrace, sizeof(ctrace), "%s: read %d bytes in %d msec, %s", 
+		sz.c_str(), retnbr,
+		(int)(zmsec() - tstart),
+		replystr.c_str());
+
+	if (SERIALDEBUG)
+		ser_trace(1, ctrace);
+
+	LOG_DEBUG ("%s", ctrace);
+
+	return retnbr;
+}
+
+int rigbase::waitfor(int nr, int timeout, int pr)
+{
+	guard_lock reply_lock(&mutex_replystr);
+
+	int retnbr = 0;
+
+	if (progStatus.xmlrpc_rig) {
+		replystr = xml_cat_string(cmd);
+//std::cout << "replystr: " << replystr << std::endl;
+		return replystr.length();
+	}
+
+	replystr.clear();
+
+	if(!progStatus.use_tcpip && !RigSerial->IsOpen()) {
+		return 0;
+	}
+
+	if (progStatus.use_tcpip) {
+		send_to_remote(cmd);
+	}
+	else {
+		RigSerial->FlushBuffer();
+		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+	}
+
+	ullint tstart = zmsec();
+	ullint tout = zmsec() + timeout + progStatus.serial_timeout;
+
+	std::string tempstr;
+	int nret;
+
+	do {
+		tempstr.clear();
+		if (progStatus.use_tcpip) {
+			nret = read_from_remote(tempstr);
+		}
+		else {
+			nret = RigSerial->ReadBuffer(tempstr, nr - retnbr);
+		}
+		if (nret) {
+			replystr.append(tempstr);
+			retnbr += nret;
+			tout = zmsec() + timeout + progStatus.serial_timeout;
+		}
+		if (retnbr >= nr) break;
+		MilliSleep(1);
+	} while ( zmsec() < tout );
+
+	static char ctrace[1000];
+	memset(ctrace, 0, 1000);
+
+	snprintf( ctrace, sizeof(ctrace), "read %d bytes in %d msec, %s", 
+		retnbr,
+		(int)(zmsec() - tstart),
+		replystr.c_str());
+
+	if (SERIALDEBUG)
+		ser_trace(1, ctrace);
+
+	LOG_DEBUG ("%s", ctrace);
+
+	return retnbr;
+}
+
 // Yaesu transceiver - wait for response to identifier request
 // return boolean state of response
 // ID  - for most
@@ -603,15 +851,25 @@ int rigbase::wait_crlf(std::string cmd, std::string sz, int nr, int timeout, int
 // retry - number of retries, default
 bool rigbase::id_OK(std::string ID, int wait)
 {
+	if (progStatus.xmlrpc_rig) {
+		replystr = xml_cat_string(cmd);
+//std::cout << "replystr: " << replystr << std::endl;
+		return replystr.length();
+	}
+
 	guard_lock reply_lock(&mutex_replystr);
 
 	std::string buff;
 	int retn = 0;
 	size_t tout = 0;
 	for (int n = 0; n < progStatus.serial_retries; n++) {
-
-		RigSerial->FlushBuffer();
-		RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+		if (progStatus.use_tcpip) {
+			send_to_remote(cmd);
+		}
+		else {
+			RigSerial->FlushBuffer();
+			RigSerial->WriteBuffer(cmd.c_str(), cmd.length());
+		}
 
 		replystr.clear();
 		tout = zmsec() + wait;
@@ -620,7 +878,12 @@ bool rigbase::id_OK(std::string ID, int wait)
 			MilliSleep(50);
 			buff.clear();
 
-			retn = RigSerial->ReadBuffer(buff, 10, ID, ";");
+			if (progStatus.use_tcpip) {
+				retn = read_from_remote(buff);
+			}
+			else {
+				retn = RigSerial->ReadBuffer(buff, 10, ID, ";");
+			}
 			if (retn) {
 				replystr.append(buff);
 				tout = zmsec() + wait;
@@ -639,6 +902,11 @@ bool rigbase::id_OK(std::string ID, int wait)
 
 void rigbase::sendOK(std::string cmd)
 {
+	if (progStatus.xmlrpc_rig) {
+		xml_cat_string(cmd);
+		return;
+	}
+
 	if (IDstr.empty()) {
 		sendCommand(cmd);
 		return;
@@ -671,3 +939,26 @@ char bcdval[100] = {
 '\x80', '\x81', '\x82', '\x83', '\x84', '\x85', '\x86', '\x87', '\x88', '\x89',
 '\x90', '\x91', '\x92', '\x93', '\x94', '\x95', '\x96', '\x97', '\x98', '\x99'
 };
+
+double PAIRS::value(double val) {
+	if (nbr == 0) return 0;
+
+// Handle cases where raw is outside the range of the table
+	if (val <= pairs[0].p1)
+		return pairs[0].p2;
+	if (val >= pairs[nbr - 1].p1)
+		return pairs[nbr - 1].p2;
+
+// Find the appropriate segment in the table
+	for (size_t i = 0; i < nbr - 2; ++i) {
+		if (val >= pairs[i].p1 && val <= pairs[i + 1].p1) {
+			if (pairs[i].p1 == pairs[i + 1].p1)
+				return pairs[i].p2;
+// Linear interpolation
+			double slope = 1.0 * (pairs[i + 1].p2 - pairs[i].p2) / (pairs[i + 1].p1 - pairs[i].p1);
+			double nuval = pairs[i].p2 + slope * (val - pairs[i].p1);
+			return nuval;
+		}
+	}
+	return 0;
+}

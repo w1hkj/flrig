@@ -100,6 +100,11 @@ void RIG_FT857D::initialize() {
 
 RIG_FT897D::RIG_FT897D()
 {
+	name_ = FT897Dname_;
+	modes_ = FT897Dmodes_;
+	mode_vals = FT897D_mode_val;
+	mode_type = FT897D_mode_type;
+	num_modes = 9;
 }
 
 void RIG_FT897D::initialize()
@@ -159,7 +164,7 @@ unsigned long long RIG_FT857D::get_vfoA ()
 	}
 
 	static char msg[50];
-	snprintf(msg, sizeof(msg), "get vfoA: %llu, %s", freqA, modes_[modeA].c_str());
+	snprintf(msg, sizeof(msg), "get vfoA: %d, %s", (int)freqA, modes_[modeA].c_str());
 	getr(msg);
 
 	return freqA;
@@ -198,7 +203,7 @@ unsigned long long RIG_FT857D::get_vfoB ()
 	}
 
 	static char msg[50];
-	snprintf(msg, sizeof(msg), "get vfoB: %llu, %s", freqA, modes_[modeB].c_str());
+	snprintf(msg, sizeof(msg), "get vfoB: %d, %s", (int)freqA, modes_[modeB].c_str());
 	getr(msg);
 
 	return freqB;

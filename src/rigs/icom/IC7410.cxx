@@ -90,6 +90,11 @@ static const char *vIC7410_fm_bws[] =
 {
 "FIXED" };
 
+//----------------------------------------------------------------------
+static std::vector<std::string>IC7410_att_labels;
+static const char *vIC7410_att_labels[] = { "ATT", "20 dB" };
+//----------------------------------------------------------------------
+
 static GUI IC7410_widgets[]= {
 	{ (Fl_Widget *)btnVol,        2, 125,  50 },	//0
 	{ (Fl_Widget *)sldrVOLUME,   54, 125, 156 },	//1
@@ -120,6 +125,9 @@ void RIG_IC7410::initialize()
 	modes_ = IC7410modes_;
 	bandwidths_ = IC7410_ssb_bws;
 	_mode_type = IC7410_mode_type;
+
+	VECTOR (IC7410_att_labels, vIC7410_att_labels);
+	att_labels_ = IC7410_att_labels;
 
 	IC7410_widgets[0].W = btnVol;
 	IC7410_widgets[1].W = sldrVOLUME;
@@ -496,12 +504,6 @@ int RIG_IC7410::get_attenuator()
 	return atten_level;
 }
 
-const char *RIG_IC7410::ATT_label()
-{
-	if (atten_level == 1) return "20 dB";
-	return "ATT";
-}
-
 void RIG_IC7410::set_compression(int on, int val)
 {
 	if (on) {
@@ -700,18 +702,16 @@ int RIG_IC7410::get_pbt_outer()
 	return val;
 }
 
-const char *RIG_IC7410::FILT(int &val)
+const char *RIG_IC7410::FILT(int val)
 {
 	if (inuse == onB) {
 		if (filB < 0) filB = 0;
 		if (filB > 3) filB = 3;
-		val = filB;
 		return(szfilter[filB - 1]);
 	}
 	else {
 		if (filA < 0) filA = 0;
 		if (filA > 3) filA = 3;
-		val = filA;
 		return (szfilter[filA - 1]);
 	}
 }
